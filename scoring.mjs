@@ -54,8 +54,8 @@ export const FAILED_DECLARATIONS = [
   { label: 'ثلاث جواكر ولون', jokers: 3, units: 4 },
 ];
 
-export function jokerLimit({ jokers } = {}) {
-  return jokers === 2 ? 2 : 3;
+export function jokerLimit({ jokers, baseRounds } = {}) {
+  return baseRounds === 9 || jokers === 2 ? 2 : 3;
 }
 
 export function jokerCapacity(round, config) {
@@ -76,6 +76,7 @@ export function declaredJokers(round, except) {
 }
 
 export function roundLimit(rounds, { baseRounds } = {}) {
+  if (baseRounds === 9) return 9;
   const base = baseRounds === 7 ? 7 : 5;
   return base + (rounds.some(round => TYPES[round.type]?.factor >= 4) ? 2 : 0);
 }
@@ -95,8 +96,8 @@ function participants({ mode = 'teams', count = 3 } = {}) {
   return Array.from({ length: count }, (_, index) => index);
 }
 
-export function allowsPenalty({ mode = 'teams', count = 3, penaltyEnabled = true } = {}) {
-  return penaltyEnabled && (mode !== 'teams' || count !== 2);
+export function allowsPenalty({ mode = 'teams', count = 3, penaltyEnabled = true, baseRounds } = {}) {
+  return baseRounds !== 9 && penaltyEnabled && (mode !== 'teams' || count !== 2);
 }
 
 export function scoreRound(round, config, downAllowed = true) {
@@ -207,7 +208,20 @@ export function scoreGaps(rounds, config, current = standings(rounds, config)) {
         try {
           const next = standings(recordRound(rounds, round, rounds.length, config), config);
           const outcome = { gap, type, ...(penalty === null ? {} : { penalty }) };
-          if (opponents.every(index => next.totals[winner] < next.totals[index])) return outcome;
+            if (opponents.every(index => next.totals[winner] < next.totals[index])) {
+            if (canStay && config.mode === 'teams' && config.count === 3 && factor > TYPES[3].factor) {
+              const second = opponents[1];
+              for (const stayPenalty of penaltyAllowed ? [null, second] : [null]) {
+                const ordinary = scoreRound({ type: 1, winner, penalty: stayPenalty }, config, false);
+                const lastTotal = total + ordinary[winner];
+                const secondTotal = totals[second] + ordinary[second];
+                if (Number.isFinite(lastTotal) && Number.isFinite(secondTotal) && lastTotal < secondTotal) {
+                  return { ...outcome, stay: { ...(stayPenalty === null ? {} : { penalty: stayPenalty }) } };
+                }
+              }
+            }
+            return outcome;
+          }
           if (canStay && next.totals[winner] < next.totals[opponents[1]]) {
             tableWin ??= { ...outcome, table: true };
           }
@@ -221,61 +235,25 @@ export function scoreGaps(rounds, config, current = standings(rounds, config)) {
   });
 }
 
-export function lastPlaceAlert(rounds, config, current = standings(rounds, config)) {
-  if (config.mode !== 'teams' || config.count !== 3 || current.complete
-      || rounds.length !== current.limit - 1) return;
-  const { totals } = current;
-  const [first, second, last] = [0, 1, 2].sort((a, b) => totals[a] - totals[b]);
-  if (!(totals[first] < totals[second] && totals[second] < totals[last])) return;
-
-  const penaltyEnabled = allowsPenalty(config);
-  const beats = (type, opponents, penalty = null) => {
-    const points = scoreRound({ winner: last, type, penalty }, config, false);
-    const projected = totals.map((total, team) => total + points[team]);
-    return projected.every(Number.isFinite) && opponents.every(opponent => projected[last] < projected[opponent]);
-  };
-
-  const options = TYPES.map((rule, type) => ({ ...rule, type }))
-    .filter(rule => rule.type !== HIND_ZAT && rule.type !== 0
-      && (rule.jokers === null || rule.jokers <= jokerLimit(config)))
-    .sort((a, b) => a.factor - b.factor);
-  for (const rule of options) {
-    const rivals = [first, second];
-    const withoutPenalty = beats(rule.type, rivals);
-    const recipient = !withoutPenalty && penaltyEnabled
-      ? rivals.find(opponent => beats(rule.type, rivals, opponent)) : undefined;
-    if (!withoutPenalty && recipient === undefined) continue;
-    if (rule.type < 2) return;
-    const label = rule.type === 2 ? 'هند جيكر' : rule.label.replace('جوكر', 'جيكر');
-    const chasePenalty = recipient === undefined ? '' : recipient === first ? ' وعط الشرهة للأول' : ' وعط الشرهة للثاني';
-    const chase = `يبيلك ${label}${chasePenalty} وتصيد الأول`;
-    if (rule.factor <= TYPES[3].factor) return chase;
-    const ordinaryWithoutPenalty = beats(1, [second]);
-    if (!ordinaryWithoutPenalty && !(penaltyEnabled && beats(1, [second], second))) return chase;
-    const stayPenalty = ordinaryWithoutPenalty ? '' : ' وعط الشرهة للثاني';
-    return `${chase}، وإذا تبي تقعد على الطاولة هنّد هند عادي${stayPenalty} 😜`;
-  }
-}
-
 export function recommendationText(names, entry, config, leader) {
   const plural = config.mode === 'teams';
   if (entry.out) {
     return { advice: plural ? 'يمدحون التيك توك، روحوا تفرجوا عليه 🤣' : 'يمدحون التيك توك، روح تفرج عليه 🤣' };
   }
-  if (entry.type === undefined) {
-    return { advice: `ما يكفي${plural ? 'كم' : 'ك'} فوز واحد بالنقاط لتجاوز المتصدر` };
+  const leaders = Array.isArray(leader) ? leader.map(index => names[index]).join(' و') : names[leader];
+  if (entry.type === undefined || entry.table) {
+    return { advice: `ما يكفي${plural ? 'كم' : 'ك'} فوز واحد بالنقاط لتجاوز ${leaders ?? 'المتصدر'}` };
   }
-
-  const recipient = allowsPenalty(config) ? names[entry.penalty] : undefined;
-  const penalty = recipient
-    ? ` و${plural ? 'عطوا' : 'عط'} الشرهة ${recipient.startsWith('ال') ? 'ل' + recipient.slice(1) : 'لـ' + recipient}`
-    : '';
-  const ordinaryStay = entry.table && entry.type === 1;
-  const intro = ordinaryStay ? (plural ? 'إذا بتلعبون،' : 'إذا بتلعب،') : (plural ? 'يبيلكم' : 'يبيلك');
-  const advice = `${intro} ${TYPES[entry.type].label}${penalty}${ordinaryStay ? ' 😏' : ''}`;
-  const chase = !entry.table && leader !== undefined
-    ? `وتصيد${plural ? 'ون' : ''} ${names[leader]}`
-    : '';
+  const penaltyText = index => {
+    const recipient = allowsPenalty(config) ? names[index] : undefined;
+    if (!recipient) return '';
+    return ` و${plural ? 'عطوا' : 'عط'} الشرهة ${recipient.startsWith('ال') ? 'ل' + recipient.slice(1) : 'لـ' + recipient}`;
+  };
+  const rule = TYPES[entry.type].label.replace('جوكر', 'جيكر').replace('ثلاث جواكر', 'ثلاث جياكر');
+  const advice = `${plural ? 'يبيلكم' : 'يبيلك'} ${rule}${penaltyText(entry.penalty)}`;
+  const stay = entry.stay
+    ? `، وإذا تبون تقعدون على الطاولة هنّدوا هند عادي${penaltyText(entry.stay.penalty)} 😜` : '';
+  const chase = leaders ? `وتصيد${plural ? 'ون' : ''} ${leaders}${stay}` : '';
   return { advice, chase };
 }
 
@@ -318,7 +296,7 @@ export function loadMatch(storage) {
     return { names, rounds, ...(mode === undefined ? {} : { mode }), ...(pending ? { pending } : {}),
       ...(config.mode === 'teams' && validMembers(members, names.length) ? { members } : {}),
       ...(jokers === 2 || jokers === 3 ? { jokers } : {}),
-      ...(baseRounds === 5 || baseRounds === 7 ? { baseRounds } : {}),
+      ...([5, 7, 9].includes(baseRounds) ? { baseRounds } : {}),
       ...(typeof penaltyEnabled === 'boolean' ? { penaltyEnabled } : {}),
       ...(typeof id === 'string' ? { id } : {}),
       ...(Number.isFinite(endedAt) ? { endedAt } : {}),

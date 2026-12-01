@@ -23,7 +23,7 @@ export function normalizeBrand(value) {
 export function normalizeSettings(value) {
   return {
     ...normalizeBrand(value),
-    baseRounds: value?.baseRounds === 7 ? 7 : 5,
+    baseRounds: [7, 9].includes(value?.baseRounds) ? value.baseRounds : 5,
     jokers: value?.jokers === 2 ? 2 : 3,
     penaltyEnabled: value?.penaltyEnabled !== false,
   };
@@ -44,5 +44,5 @@ export function saveSettings(storage, value) {
 }
 
 export function matchRules({ baseRounds, jokers, penaltyEnabled }) {
-  return { baseRounds, jokers, penaltyEnabled };
+  return baseRounds === 9 ? { baseRounds, jokers: 2, penaltyEnabled: false } : { baseRounds, jokers, penaltyEnabled };
 }

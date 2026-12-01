@@ -149,11 +149,9 @@ test('live viewers receive the exact final-round last-place recommendation and d
   }))];
   const match = { mode: 'teams', names, rounds };
   const snapshot = decodeLiveSnapshot(JSON.stringify(liveSnapshot(match)));
-  assert.equal(snapshot.lastPlace,
-    'يبيلك إعلان جيكرين وتصيد الأول، وإذا تبي تقعد على الطاولة هنّد هند عادي وعط الشرهة للثاني 😜');
+  assert.deepEqual(snapshot.gaps[2], { gap: 3200, type: 4, stay: { penalty: 1 } });
   const complete = liveSnapshot({ ...match, rounds: [...rounds, round(3)] });
-  assert.equal(complete.lastPlace, undefined);
-  assert.equal(decodeLiveSnapshot(JSON.stringify({ ...complete, lastPlace: snapshot.lastPlace })).lastPlace, undefined);
+  assert.equal(complete.gaps, undefined);
   const earlier = liveSnapshot({ ...match, rounds: rounds.slice(0, 3) });
-  assert.equal(decodeLiveSnapshot(JSON.stringify({ ...earlier, lastPlace: snapshot.lastPlace })).lastPlace, undefined);
+  assert.equal(earlier.gaps[2].stay, undefined);
 });

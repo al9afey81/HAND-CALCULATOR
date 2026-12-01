@@ -1,8 +1,8 @@
-import { DEFAULT_SETTINGS, THEMES, loadSettings, matchRules, normalizeBrand, saveSettings } from './settings.mjs?v=2.9.1';
-import { configured, createLive, liveNow, liveSnapshot, publishLive, stopLive, validLiveId, watchLive } from './live.mjs?v=2.9.9';
-import { archiveMatch, moveRound, readArchive, writeArchive } from './archive.mjs?v=2.9.1';
+import { DEFAULT_SETTINGS, THEMES, loadSettings, matchRules, normalizeBrand, saveSettings } from './settings.mjs?v=2.10.0';
+import { configured, createLive, liveNow, liveSnapshot, publishLive, stopLive, validLiveId, watchLive } from './live.mjs?v=2.10.0';
+import { archiveMatch, moveRound, readArchive, writeArchive } from './archive.mjs?v=2.10.0';
 import { openKabru, renderWatchedKabru } from './kabru.mjs?v=2.8.3';
-import { latinDigits, TYPES, HIND_ZAT, jokerLimit, FAILED_DECLARATIONS, jokerCapacity, hasLoserDeclaration, declaredJokers, roundLimit, allowsKhalasa, allowsDown, allowsPenalty, matchConfig, STORAGE_KEY, loadMatch, saveMatch, recommendationText, lastPlaceAlert, scoreGaps, scoreRound, standings, recordRound, removeRound } from './scoring.mjs?v=2.9.9';
+import { latinDigits, TYPES, HIND_ZAT, jokerLimit, FAILED_DECLARATIONS, jokerCapacity, hasLoserDeclaration, declaredJokers, roundLimit, allowsKhalasa, allowsDown, allowsPenalty, matchConfig, STORAGE_KEY, loadMatch, saveMatch, recommendationText, scoreGaps, scoreRound, standings, recordRound, removeRound } from './scoring.mjs?v=2.10.0';
 
 const app = document.querySelector('#app');
 const reset = document.querySelector('#reset');
@@ -247,17 +247,13 @@ function withDraft() {
   return recordRound(match.rounds, draft, editing ?? match.rounds.length, matchConfig(match));
 }
 
-function recommendations(totals, gaps, lastPlace = '', lastTeam = totals.indexOf(Math.max(...totals))) {
-  const extra = lastPlace ? `<div>${escape(lastPlace)}</div>` : '';
-  if (!gaps) return extra;
-  const leader = totals.indexOf(Math.min(...totals));
-  let namedLeader = false;
+function recommendations(totals, gaps) {
+  if (!gaps) return '';
+  const leadingTotal = Math.min(...totals);
+  const leaders = totals.flatMap((total, index) => total === leadingTotal ? [index] : []);
   return gaps.map((entry, team) => {
-    if (extra && team === lastTeam) return extra;
     if (entry.gap === 0) return '';
-    const { advice, chase } = recommendationText(match.names, entry, matchConfig(match),
-      namedLeader ? undefined : leader);
-    if (chase) namedLeader = true;
+    const { advice, chase } = recommendationText(match.names, entry, matchConfig(match), leaders);
     const chaseText = chase ? ` <span class="score-advice-chase">${escape(chase)}</span>` : '';
     return `<div>يا ${escape(match.names[team])}، ${escape(advice)}${chaseText}</div>`;
   }).join('');
@@ -279,8 +275,8 @@ function cards(totals, winners = [], ranked = false) {
   }).join('')}</div>`;
 }
 
-function scoreHeader(totals, played, limit, gaps, owner = false, lastPlace) {
-  const advice = recommendations(totals, gaps, lastPlace);
+function scoreHeader(totals, played, limit, gaps, owner = false) {
+  const advice = recommendations(totals, gaps);
   const progress = `<span class="progress">${number.format(Math.min(played, limit))} من ${number.format(limit)} لعبات</span>`;
   return `<div class="score-title ${advice ? 'score-title-with-advice' : ''}">
     <h2 id="score-title"${owner ? ' tabindex="-1"' : ''}>مجموع النقاط</h2>
@@ -381,6 +377,7 @@ function renderDeclarationOptions() {
     const remaining = capacity - declaredJokers(draft, team);
     const selected = draft.failed?.[team];
     select.innerHTML = `<option value="">بدون إعلان</option>${FAILED_DECLARATIONS.map(({ label, jokers, units }, index) => {
+      if (jokers > jokerLimit(matchConfig(match))) return '';
       const unavailable = jokers > remaining;
       if (unavailable && selected !== index) return '';
       return `<option value="${index}" ${unavailable ? 'disabled' : ''}>${label} (+${number.format(units * (solo() ? 100 : 200))})</option>`;
@@ -459,16 +456,12 @@ function updatePreview() {
   const config = matchConfig(match);
   const current = matchStandings();
   const ranked = config.mode === 'teams' && config.count === 3;
-  const lastPlace = lastPlaceAlert(match.rounds, config, current);
-  const updateBoard = (totals, gaps) => {
-    const advice = recommendations(totals, gaps, lastPlace, current.totals.indexOf(Math.max(...current.totals)));
-    const notes = scoreboard.querySelector('.score-advice');
-    notes.innerHTML = advice;
-    notes.hidden = !advice;
-    notes.parentElement.classList.toggle('score-title-with-advice', Boolean(advice));
-    scoreboard.querySelector('.scores').outerHTML = cards(totals, [], ranked);
-  };
-  updateBoard(current.totals, scoreGaps(match.rounds, config, current));
+  const advice = recommendations(current.totals, scoreGaps(match.rounds, config, current));
+  const notes = scoreboard.querySelector('.score-advice');
+  notes.innerHTML = advice;
+  notes.hidden = !advice;
+  notes.parentElement.classList.toggle('score-title-with-advice', Boolean(advice));
+  scoreboard.querySelector('.scores').outerHTML = cards(current.totals, [], ranked);
   if (draft.winner === null) {
     preview.innerHTML = '<p class="subtle">اختر نوع الفوز تحت اسم الفائز لمعاينة النقاط.</p>';
     return;
@@ -487,7 +480,7 @@ function updatePreview() {
       `<div>${escape(match.names[team])}<b>${display(score)}</b>${pencil(team)}</div>`).join('')}</div>`;
     if (editing !== null || draft.overrides?.some(value => value != null)) {
       title.textContent = 'مجموع النقاط المتوقع';
-      updateBoard(projected.totals, scoreGaps(rounds, config, projected));
+      scoreboard.querySelector('.scores').outerHTML = cards(projected.totals, [], ranked);
     }
     const field = document.querySelector('#manual-value');
     if (field) field.placeholder = number.format(scores[manualIndex]);
@@ -587,7 +580,7 @@ function renderSetupFields() {
   const labels = setupMode === 'solo' ? players : teams;
   document.querySelector('#setup-names').innerHTML = nameFields(labels.slice(0, setupCount), setupNames, setupMode === 'teams' ? setupMembers : undefined);
   const jokerSelect = document.querySelector('#setup-jokers');
-  const chooseJokers = setupMode === 'teams' && setupCount === 2;
+  const chooseJokers = settings.baseRounds !== 9 && setupMode === 'teams' && setupCount === 2;
   jokerSelect.parentElement.hidden = !chooseJokers;
   jokerSelect.disabled = !chooseJokers;
   jokerSelect.value = String(settings.jokers);
@@ -628,8 +621,7 @@ function render() {
   const current = matchStandings();
   const { limit, totals, complete, winners, reason } = current;
   app.innerHTML = `<section class="scoreboard" aria-labelledby="score-title">
-    ${scoreHeader(totals, match.rounds.length, limit, scoreGaps(match.rounds, matchConfig(match), current), true,
-      lastPlaceAlert(match.rounds, matchConfig(match), current))}
+    ${scoreHeader(totals, match.rounds.length, limit, scoreGaps(match.rounds, matchConfig(match), current), true)}
     ${cards(totals, [], matchConfig(match).mode === 'teams' && totals.length === 3)}
   </section>
   ${!complete ? `<section class="panel rematch-panel" aria-label="إعادة المباراة">${rematchControls()}</section>` : ''}
@@ -806,7 +798,7 @@ app.addEventListener('submit', async event => {
       return;
     }
     const rules = matchRules(rematch && rulesLocked() ? matchConfig(match) : settings);
-    if (!rematch && mode === 'teams' && inputs.length === 2) {
+    if (!rematch && rules.baseRounds !== 9 && mode === 'teams' && inputs.length === 2) {
       rules.jokers = Number(document.querySelector('#setup-jokers').value);
       if (rules.jokers !== 2 && rules.jokers !== 3) return;
     }
@@ -1027,7 +1019,7 @@ function renderLiveMatch(snapshot) {
     `<tr><th scope="row">${number.format(index + 1)}${reason === 'hind-zat' && index === limit - 1 ? ' <small>هند زات</small>' : ''}${index >= limit && scores[index] ? ' <small class="subtle">معلّقة</small>' : ''}</th>
       ${names.map((_, position) => `<td>${scores[index] ? display(scores[index][position]) : '—'}</td>`).join('')}</tr>`).join('');
   app.innerHTML = `<section class="scoreboard" aria-labelledby="score-title">
-    ${scoreHeader(totals, scores.length, limit, snapshot.gaps, false, snapshot.lastPlace)}
+    ${scoreHeader(totals, scores.length, limit, snapshot.gaps)}
     ${cards(totals, [], snapshot.mode === 'teams' && totals.length === 3)}
   </section>
   ${complete ? `<section class="panel final" aria-labelledby="final-title" ${victory.open ? 'hidden' : ''}>
@@ -1239,6 +1231,16 @@ document.querySelector('#theme-options').innerHTML = Object.entries(THEMES).map(
     </span>
   </label>`).join('');
 
+function renderRuleOptions() {
+  const fixed = settingsFields.baseRounds.value === '9';
+  for (const input of [settingsFields.jokers, settingsFields.penaltyEnabled]) {
+    input.disabled = input.closest('label').hidden = fixed;
+  }
+  document.querySelector('#settings-penalty-note').hidden = fixed;
+}
+
+settingsFields.baseRounds.addEventListener('change', renderRuleOptions);
+
 function refreshSettingsLock() {
   const locked = rulesLocked();
   document.querySelector('#settings-rules').disabled = locked;
@@ -1255,7 +1257,11 @@ function updateSettings(next) {
   }
   applyBrand(settings);
   const setupJokers = document.querySelector('#setup-jokers');
-  if (setupJokers) setupJokers.value = String(settings.jokers);
+  if (setupJokers) {
+    const visible = settings.baseRounds !== 9 && setupMode === 'teams' && setupCount === 2;
+    setupJokers.disabled = setupJokers.parentElement.hidden = !visible;
+    setupJokers.value = String(settings.jokers);
+  }
   settingsDialog.close();
   if (match) syncSharing();
 }
@@ -1267,6 +1273,7 @@ document.querySelector('#settings-open').addEventListener('click', () => {
   settingsFields.baseRounds.value = String(settings.baseRounds);
   settingsFields.jokers.value = String(settings.jokers);
   settingsFields.penaltyEnabled.checked = settings.penaltyEnabled;
+  renderRuleOptions();
   refreshSettingsLock();
   settingsDialog.showModal();
 });
@@ -1276,7 +1283,7 @@ settingsForm.addEventListener('submit', event => {
   event.preventDefault();
   const rules = rulesLocked() ? matchRules(settings) : {
     baseRounds: Number(settingsFields.baseRounds.value),
-    jokers: Number(settingsFields.jokers.value),
+    jokers: settingsFields.baseRounds.value === '9' ? settings.jokers : Number(settingsFields.jokers.value),
     penaltyEnabled: settingsFields.penaltyEnabled.checked,
   };
   updateSettings({ ...rules, name: settingsFields.name.value, theme: settingsFields.theme.value });

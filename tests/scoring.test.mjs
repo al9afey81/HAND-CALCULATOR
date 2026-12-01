@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cardValue, lastPlaceAlert, recommendationText, scoreGaps, scoreRound, standings, recordRound, removeRound, saveMatch, loadMatch, STORAGE_KEY } from '../scoring.mjs';
+import { cardValue, recommendationText, scoreGaps, scoreRound, standings, recordRound, removeRound, saveMatch, loadMatch, STORAGE_KEY } from '../scoring.mjs';
 
 function round(type = 0, penalty = null, down = [[], [], []], winner = 0) {
   return { type, penalty, down, winner, ...(type === 2 ? { jokerCount: 1 } : {}) };
@@ -304,51 +304,8 @@ test('recommendation wording follows the mode and omits sherha for two teams', (
     advice: 'يبيلك هند عادي وعط الشرهة للزعيم', chase: 'وتصيد الزعيم',
   });
   assert.equal(recommendationText(names, entry, { mode: 'teams', count: 2 }).advice, 'يبيلكم هند عادي');
-  assert.equal(recommendationText(names, { ...entry, table: true }, teams).advice, 'إذا بتلعبون، هند عادي وعطوا الشرهة للزعيم 😏');
-  assert.equal(recommendationText(names, { ...entry, table: true }, solo).advice, 'إذا بتلعب، هند عادي وعط الشرهة للزعيم 😏');
+  assert.equal(recommendationText(names, { ...entry, table: true }, teams).advice, 'ما يكفيكم فوز واحد بالنقاط لتجاوز المتصدر');
+  assert.equal(recommendationText(names, { ...entry, table: true }, solo).advice, 'ما يكفيك فوز واحد بالنقاط لتجاوز المتصدر');
   assert.match(recommendationText(names, { out: true }, teams).advice, /روحوا تفرجوا/);
   assert.match(recommendationText(names, { out: true }, solo).advice, /روح تفرج/);
-});
-
-test('تنبيه الخباص يعمل في اللعبة الأخيرة الفعلية فقط وبالصياغتين المطلوبتين', () => {
-  const teams = { mode: 'teams', count: 3 };
-  const match = (totals, count, extended = false) => [
-    { ...round(extended ? 2 : 1), overrides: totals },
-    ...Array.from({ length: count - 1 }, () => ({ ...round(1), overrides: [0, 0, 0] })),
-  ];
-  const noPenalty = 'يبيلك إعلان جيكرين وتصيد الأول، وإذا تبي تقعد على الطاولة هنّد هند عادي 😜';
-  const withPenalty = 'يبيلك إعلان جيكرين وتصيد الأول، وإذا تبي تقعد على الطاولة هنّد هند عادي وعط الشرهة للثاني 😜';
-  assert.equal(lastPlaceAlert(match([0, 2750, 3200], 4), teams), noPenalty);
-  assert.equal(lastPlaceAlert(match([3200, 0, 2710], 4), teams), withPenalty);
-  assert.equal(lastPlaceAlert(match([0, 2710, 3200], 6, true), teams), withPenalty);
-  assert.equal(lastPlaceAlert(match([0, 2750, 3200], 8, true), { ...teams, baseRounds: 7 }), noPenalty);
-  assert.equal(lastPlaceAlert(match([0, 2750, 3200], 6), { ...teams, baseRounds: 7 }), noPenalty);
-
-  assert.equal(lastPlaceAlert(match([0, 2710, 3200], 4), { ...teams, penaltyEnabled: false }), 'يبيلك إعلان جيكرين وتصيد الأول');
-  assert.equal(lastPlaceAlert(match([0, 2750, 3200], 4), { ...teams, penaltyEnabled: false }), noPenalty);
-  assert.equal(lastPlaceAlert(match([0, 2690, 3200], 4), teams), 'يبيلك إعلان جيكرين وتصيد الأول');
-  assert.equal(lastPlaceAlert(match([0, 2691, 3200], 4), teams), withPenalty);
-  assert.equal(lastPlaceAlert(match([0, 2740, 3200], 4), teams), withPenalty);
-  assert.equal(lastPlaceAlert(match([0, 2750, 3200], 3), teams), undefined);
-  assert.equal(lastPlaceAlert(match([0, 2750, 3200], 4, true), teams), undefined);
-  assert.equal(lastPlaceAlert(match([0, 2750, 3200], 5), teams), undefined);
-  assert.equal(lastPlaceAlert(match([0, 3200, 3200], 4), teams), undefined);
-  assert.equal(lastPlaceAlert(match([0, 0, 3200], 4), teams), undefined);
-  assert.equal(lastPlaceAlert(match([0, 400, 800], 4), teams), 'يبيلك هند جيكر وتصيد الأول');
-  assert.equal(lastPlaceAlert(match([0, 1100, 1500], 4), teams), 'يبيلك إعلان جيكر وتصيد الأول');
-  assert.equal(lastPlaceAlert(match([0, 2050, 2500], 4), teams),
-    'يبيلك إعلان جيكر ولون وتصيد الأول، وإذا تبي تقعد على الطاولة هنّد هند عادي 😜');
-  assert.equal(lastPlaceAlert(match([0, 2010, 2500], 4), teams),
-    'يبيلك إعلان جيكر ولون وتصيد الأول، وإذا تبي تقعد على الطاولة هنّد هند عادي وعط الشرهة للثاني 😜');
-  assert.equal(lastPlaceAlert(match([0, 100, 400], 4), teams), undefined);
-  const noChance = match([0, 500, 10000], 4);
-  assert.equal(lastPlaceAlert(noChance, teams), undefined);
-  assert.equal(recommendationText(['الأول', 'الثاني', 'الثالث'], scoreGaps(noChance, teams)[2], teams).advice,
-    'يمدحون التيك توك، روحوا تفرجوا عليه 🤣');
-  assert.equal(lastPlaceAlert(match([0, 2750, 3200], 4), { ...teams, mode: 'solo' }), undefined);
-
-  assert.match(lastPlaceAlert(match([0, 3950, 4400], 4), teams), /إعلان جيكرين ولون/);
-  assert.match(lastPlaceAlert(match([0, 4850, 5300], 4), teams), /إعلان ثلاث جواكر/);
-  assert.equal(lastPlaceAlert(match([0, 4850, 5300], 4), { ...teams, jokers: 2 }), undefined);
-  assert.match(lastPlaceAlert(match([0, 3450, 3900], 4), teams), /إعلان جيكرين وعط الشرهة للأول/);
 });
