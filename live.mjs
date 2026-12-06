@@ -1,6 +1,6 @@
 import { normalizeBrand } from './settings.mjs?v=2.10.0';
 import { firebaseConfig } from './live-config.mjs?v=2.8.2';
-import { allowsDown, allowsPenalty, matchConfig, roundLimit, scoreGaps, scoreRound, standings, HIND_ZAT, TYPES, jokerLimit, validMembers } from './scoring.mjs?v=2.10.4';
+import { allowsDown, allowsPenalty, matchConfig, roundLimit, scoreGaps, scoreRound, standings, HIND_ZAT, TYPES, jokerLimit, validMembers } from './scoring.mjs?v=2.10.5';
 
 export const configured = Boolean(firebaseConfig?.databaseURL && firebaseConfig?.apiKey);
 export const validLiveId = id => /^[a-f0-9]{32}$/.test(id);

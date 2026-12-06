@@ -1,8 +1,8 @@
 import { DEFAULT_SETTINGS, THEMES, loadSettings, matchRules, normalizeBrand, saveSettings } from './settings.mjs?v=2.10.0';
-import { configured, createLive, liveNow, liveSnapshot, publishLive, stopLive, validLiveId, watchLive } from './live.mjs?v=2.10.4';
-import { archiveMatch, moveRound, readArchive, writeArchive } from './archive.mjs?v=2.10.4';
+import { configured, createLive, liveNow, liveSnapshot, publishLive, stopLive, validLiveId, watchLive } from './live.mjs?v=2.10.5';
+import { archiveMatch, moveRound, readArchive, writeArchive } from './archive.mjs?v=2.10.5';
 import { openKabru, renderWatchedKabru } from './kabru.mjs?v=2.8.3';
-import { latinDigits, TYPES, HIND_ZAT, jokerLimit, FAILED_DECLARATIONS, failedDeclarationPenalty, jokerCapacity, hasLoserDeclaration, declaredJokers, roundLimit, allowsKhalasa, allowsDown, allowsPenalty, matchConfig, STORAGE_KEY, loadMatch, saveMatch, recommendationText, scoreGaps, scoreRound, standings, recordRound, removeRound } from './scoring.mjs?v=2.10.4';
+import { latinDigits, TYPES, HIND_ZAT, jokerLimit, FAILED_DECLARATIONS, failedDeclarationPenalty, jokerCapacity, hasLoserDeclaration, declaredJokers, roundLimit, allowsKhalasa, allowsDown, allowsPenalty, matchConfig, STORAGE_KEY, loadMatch, saveMatch, recommendationText, scoreGaps, scoreRound, standings, recordRound, removeRound } from './scoring.mjs?v=2.10.5';
 
 const app = document.querySelector('#app');
 const reset = document.querySelector('#reset');
@@ -392,7 +392,7 @@ function renderDeclarationOptions() {
       if (jokers > jokerLimit(config)) return '';
       const unavailable = jokers > remaining;
       if (unavailable && selected !== index) return '';
-      return `<option value="${index}" ${unavailable ? 'disabled' : ''}>${label} (+${number.format(failedDeclarationPenalty(index, draft.type, config))})</option>`;
+      return `<option value="${index}" ${unavailable ? 'disabled' : ''}>${label} (+${number.format(failedDeclarationPenalty(index))})</option>`;
     }).join('')}`;
     select.value = selected ?? '';
   });
