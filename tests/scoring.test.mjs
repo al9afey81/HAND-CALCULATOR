@@ -86,6 +86,16 @@ test('حفظ المباراة واستعادتها من التخزين في جل
   assert.equal(loadMatch(session()), null);
 });
 
+test('غرامة إعلان جيكر بالفردي عند الهند وفي الخالصة', () => {
+  const config = { mode: 'solo', count: 3 };
+  const failed = [null, 0];
+  const hind = { ...round(1), failed };
+  assert.deepEqual(scoreRound(hind, config), [-60, 400, 200]);
+  assert.deepEqual(standings(recordRound([], hind, 0, config), config).totals, [-60, 400, 200]);
+  assert.deepEqual(scoreRound({ ...round(2), failed }, config), [-120, 600, 400]);
+  assert.deepEqual(scoreRound({ ...round(0), failed }, config), [-30, 200, 100]);
+});
+
 const phaseTwoModes = [
   { mode: 'teams', count: 2 },
   { mode: 'teams', count: 3 },
@@ -119,7 +129,8 @@ for (const config of phaseTwoModes) {
       data.down[1] = Array(seats).fill(10);
       const scores = scoreRound(data, config);
       assert.equal(scores[0], -60);
-      assert.equal(scores[1], 20 * seats + (hasPenalty ? 50 : 0) + units * 100 * seats);
+      const declarationPenalty = mode === 'solo' && kind === 0 ? 200 : units * 100 * seats;
+      assert.equal(scores[1], 20 * seats + (hasPenalty ? 50 : 0) + declarationPenalty);
       assert.ok(scores.slice(2).every(score => score === 200 * seats));
     }
   });
