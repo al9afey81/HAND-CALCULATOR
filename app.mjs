@@ -265,12 +265,15 @@ function cards(totals, winners = [], showStandings = false) {
   const rankSolo = showStandings && solo() && first < last;
   const rankTeams = showStandings && !solo() && totals.length === 3;
   const ranked = rankSolo || rankTeams;
+  const labels = ['المتصدر', 'الثاني', 'الثالث', 'الرابع'];
   const teamLabels = ['المتصدر', 'الثاني', 'الخباص'];
   return `<div class="scores ${totals.length === 5 ? 'five-scores' : ''} ${ranked ? 'scores-ranked' : ''}" style="--participants: ${totals.length}">${totals.map((total, team) => {
     let label = '';
-    if (rankTeams) label = teamLabels[totals.filter(points => points < total).length];
-    if (rankSolo && total === first) label = 'المتصدر';
-    if (rankSolo && total === last) label = 'الخباص';
+    if (ranked) {
+      const rank = totals.filter(points => points < total).length;
+      label = rankTeams ? teamLabels[rank] : labels[rank];
+      if (rankSolo && total === last) label = 'الخباص';
+    }
     return `
     <div class="score-card ${winners.includes(team) || label === 'المتصدر' ? 'leading' : ''}">
       ${match.members?.[team]?.some(Boolean)
