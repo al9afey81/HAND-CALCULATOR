@@ -341,7 +341,7 @@ function editor() {
         </div>`).join('')}</div>
       <div class="round-field" id="winner-joker"></div>
       <div class="round-field penalty" id="penalty"></div>
-      <div class="preview" id="preview" aria-live="polite"></div>
+      <div class="preview" id="preview" aria-live="polite" hidden></div>
       <div id="manual-editor"></div>
       <p class="error" id="round-error" role="alert" hidden></p>
       <div class="controls">
@@ -469,8 +469,9 @@ function updatePreview() {
   notes.hidden = !advice;
   notes.parentElement.classList.toggle('score-title-with-advice', Boolean(advice));
   scoreboard.querySelector('.scores').outerHTML = cards(current.totals, [], true);
-  if (draft.winner === null) {
-    preview.innerHTML = '<p class="subtle">اختر نوع الفوز تحت اسم الفائز لمعاينة النقاط.</p>';
+  preview.hidden = draft.winner === null;
+  if (preview.hidden) {
+    preview.replaceChildren();
     return;
   }
   try {
