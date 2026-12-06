@@ -95,6 +95,14 @@ const phaseTwoModes = [
 ];
 const factors = [1, 2, 4, 8, 16, 24, 12, 20, 28];
 
+test('غرامة إعلان جيكر واحد في الفردي تتغير حسب نوع فوز الخصم', () => {
+  const config = { mode: 'solo', count: 3 };
+  const data = { ...round(0, null, [[], [], []]), failed: [null, 0] };
+  assert.deepEqual(scoreRound(data, config), [-30, 200, 100]);
+  assert.deepEqual(scoreRound({ ...data, type: 1 }, config), [-60, 400, 200]);
+  assert.deepEqual(scoreRound({ ...data, type: 3 }, config), [-240, 1000, 800]);
+});
+
 for (const config of phaseTwoModes) {
   const { mode, count } = config;
   const seats = mode === 'solo' ? 1 : 2;
@@ -118,8 +126,9 @@ for (const config of phaseTwoModes) {
       const data = { ...regular(1), failed: [kind, kind], penalty: 1 };
       data.down[1] = Array(seats).fill(10);
       const scores = scoreRound(data, config);
+      const declarationPenalty = mode === 'solo' && kind === 0 ? 200 : units * 100 * seats;
       assert.equal(scores[0], -60);
-      assert.equal(scores[1], 20 * seats + (hasPenalty ? 50 : 0) + units * 100 * seats);
+      assert.equal(scores[1], 20 * seats + (hasPenalty ? 50 : 0) + declarationPenalty);
       assert.ok(scores.slice(2).every(score => score === 200 * seats));
     }
   });

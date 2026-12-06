@@ -1,8 +1,8 @@
 import { DEFAULT_SETTINGS, THEMES, loadSettings, matchRules, normalizeBrand, saveSettings } from './settings.mjs?v=2.10.0';
-import { configured, createLive, liveNow, liveSnapshot, publishLive, stopLive, validLiveId, watchLive } from './live.mjs?v=2.10.0';
-import { archiveMatch, moveRound, readArchive, writeArchive } from './archive.mjs?v=2.10.0';
+import { configured, createLive, liveNow, liveSnapshot, publishLive, stopLive, validLiveId, watchLive } from './live.mjs?v=2.10.4';
+import { archiveMatch, moveRound, readArchive, writeArchive } from './archive.mjs?v=2.10.4';
 import { openKabru, renderWatchedKabru } from './kabru.mjs?v=2.8.3';
-import { latinDigits, TYPES, HIND_ZAT, jokerLimit, FAILED_DECLARATIONS, jokerCapacity, hasLoserDeclaration, declaredJokers, roundLimit, allowsKhalasa, allowsDown, allowsPenalty, matchConfig, STORAGE_KEY, loadMatch, saveMatch, recommendationText, scoreGaps, scoreRound, standings, recordRound, removeRound } from './scoring.mjs?v=2.10.0';
+import { latinDigits, TYPES, HIND_ZAT, jokerLimit, FAILED_DECLARATIONS, failedDeclarationPenalty, jokerCapacity, hasLoserDeclaration, declaredJokers, roundLimit, allowsKhalasa, allowsDown, allowsPenalty, matchConfig, STORAGE_KEY, loadMatch, saveMatch, recommendationText, scoreGaps, scoreRound, standings, recordRound, removeRound } from './scoring.mjs?v=2.10.4';
 
 const app = document.querySelector('#app');
 const reset = document.querySelector('#reset');
@@ -382,16 +382,17 @@ function declarationCapacity() {
 }
 
 function renderDeclarationOptions() {
+  const config = matchConfig(match);
   const capacity = declarationCapacity();
   document.querySelectorAll('[data-failed]').forEach(select => {
     const team = Number(select.dataset.failed);
     const remaining = capacity - declaredJokers(draft, team);
     const selected = draft.failed?.[team];
-    select.innerHTML = `<option value="">بدون إعلان</option>${FAILED_DECLARATIONS.map(({ label, jokers, units }, index) => {
-      if (jokers > jokerLimit(matchConfig(match))) return '';
+    select.innerHTML = `<option value="">بدون إعلان</option>${FAILED_DECLARATIONS.map(({ label, jokers }, index) => {
+      if (jokers > jokerLimit(config)) return '';
       const unavailable = jokers > remaining;
       if (unavailable && selected !== index) return '';
-      return `<option value="${index}" ${unavailable ? 'disabled' : ''}>${label} (+${number.format(units * (solo() ? 100 : 200))})</option>`;
+      return `<option value="${index}" ${unavailable ? 'disabled' : ''}>${label} (+${number.format(failedDeclarationPenalty(index, draft.type, config))})</option>`;
     }).join('')}`;
     select.value = selected ?? '';
   });
