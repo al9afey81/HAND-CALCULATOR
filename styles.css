@@ -192,13 +192,13 @@ body > #live-panel .subtle { color: inherit; }
 .score-card .negative { color: #a4ed73; }
 .score-card.leading { border-color: var(--gold); }
 .dashboard { display: grid; gap: 15px; align-items: start; }
-.teams { display: grid; gap: 8px; }
+.teams { display: grid; gap: 3px; }
 .team {
   display: grid;
   grid-template-columns: minmax(0, 29%) minmax(0, 1fr);
   align-items: center;
   gap: 0 4px;
-  padding: 3px;
+  padding: 1px 3px;
   border: 1px solid #c6b798;
   background: var(--ivory);
   border-radius: 12px;
@@ -226,6 +226,7 @@ body > #live-panel .subtle { color: inherit; }
 .hand-inputs { display: grid; gap: 4px; }
 .hand-inputs:empty { display: none; }
 .preview { background: #efe4ce; padding: 11px; border-radius: 11px; margin-block: 13px; }
+#preview[hidden] ~ .controls { margin-top: 6px; }
 .preview-scores > div { text-align: center; font-size: 10px; }
 .preview-scores b { display: block; font-size: clamp(17px, 3vw, 27px); }
 .negative { color: #247420; }
@@ -317,12 +318,8 @@ table.five-columns .points { font-size: clamp(15px, 2.65vw, 24px); }
 @media (max-width: 759px) {
   .panel[aria-labelledby="round-title"] { padding: 10px 13px; }
   .panel[aria-labelledby="round-title"] .panel-heading { margin-bottom: 7px; }
-  #round-form .teams { gap: 4px; }
-  #round-form .team {
-    display: grid;
-    padding: 3px;
-    border-radius: 9px;
-  }
+  #round-form .teams { gap: 2px; }
+  #round-form .team { border-radius: 9px; }
   #round-form .team > label { text-align: center; font-size: 13px; line-height: 1.5; }
   #round-form .team > select { margin: 0; min-height: 44px; padding-block: 3px; }
   #round-form .team-fields { grid-column: 1 / -1; margin-top: 3px; gap: 2px; }
