@@ -259,17 +259,25 @@ function recommendations(totals, gaps) {
   }).join('');
 }
 
-function cards(totals, winners = [], ranked = false) {
-  const labels = ['المتصدر', 'الثاني', 'الخباص'];
+function cards(totals, winners = [], showStandings = false) {
+  const first = Math.min(...totals);
+  const last = Math.max(...totals);
+  const rankSolo = showStandings && solo() && first < last;
+  const rankTeams = showStandings && !solo() && totals.length === 3;
+  const ranked = rankSolo || rankTeams;
+  const teamLabels = ['المتصدر', 'الثاني', 'الخباص'];
   return `<div class="scores ${totals.length === 5 ? 'five-scores' : ''} ${ranked ? 'scores-ranked' : ''}" style="--participants: ${totals.length}">${totals.map((total, team) => {
-    const rank = ranked ? totals.filter(points => points < total).length : -1;
+    let label = '';
+    if (rankTeams) label = teamLabels[totals.filter(points => points < total).length];
+    if (rankSolo && total === first) label = 'المتصدر';
+    if (rankSolo && total === last) label = 'الخباص';
     return `
-    <div class="score-card ${winners.includes(team) || rank === 0 ? 'leading' : ''}">
+    <div class="score-card ${winners.includes(team) || label === 'المتصدر' ? 'leading' : ''}">
       ${match.members?.[team]?.some(Boolean)
         ? `<details class="score-members"><summary><h3>${escape(match.names[team])}</h3></summary>
           <span>${match.members[team].filter(Boolean).map(escape).join('، ')}</span></details>`
         : `<h3>${escape(match.names[team])}</h3>`}
-      ${ranked ? `<span class="score-rank">${labels[rank]}</span>` : ''}
+      ${label ? `<span class="score-rank">${label}</span>` : ''}
       <b>${display(total)}</b>
     </div>`;
   }).join('')}</div>`;
@@ -455,13 +463,12 @@ function updatePreview() {
   title.textContent = 'مجموع النقاط';
   const config = matchConfig(match);
   const current = matchStandings();
-  const ranked = config.mode === 'teams' && config.count === 3;
   const advice = recommendations(current.totals, scoreGaps(match.rounds, config, current));
   const notes = scoreboard.querySelector('.score-advice');
   notes.innerHTML = advice;
   notes.hidden = !advice;
   notes.parentElement.classList.toggle('score-title-with-advice', Boolean(advice));
-  scoreboard.querySelector('.scores').outerHTML = cards(current.totals, [], ranked);
+  scoreboard.querySelector('.scores').outerHTML = cards(current.totals, [], true);
   if (draft.winner === null) {
     preview.innerHTML = '<p class="subtle">اختر نوع الفوز تحت اسم الفائز لمعاينة النقاط.</p>';
     return;
@@ -480,7 +487,7 @@ function updatePreview() {
       `<div>${escape(match.names[team])}<b>${display(score)}</b>${pencil(team)}</div>`).join('')}</div>`;
     if (editing !== null || draft.overrides?.some(value => value != null)) {
       title.textContent = 'مجموع النقاط المتوقع';
-      scoreboard.querySelector('.scores').outerHTML = cards(projected.totals, [], ranked);
+      scoreboard.querySelector('.scores').outerHTML = cards(projected.totals, [], true);
     }
     const field = document.querySelector('#manual-value');
     if (field) field.placeholder = number.format(scores[manualIndex]);
@@ -622,7 +629,7 @@ function render() {
   const { limit, totals, complete, winners, reason } = current;
   app.innerHTML = `<section class="scoreboard" aria-labelledby="score-title">
     ${scoreHeader(totals, match.rounds.length, limit, scoreGaps(match.rounds, matchConfig(match), current), true)}
-    ${cards(totals, [], matchConfig(match).mode === 'teams' && totals.length === 3)}
+    ${cards(totals, [], true)}
   </section>
   ${!complete ? `<section class="panel rematch-panel" aria-label="إعادة المباراة">${rematchControls()}</section>` : ''}
   ${complete ? `<section class="panel final" aria-labelledby="final-title">
@@ -1020,7 +1027,7 @@ function renderLiveMatch(snapshot) {
       ${names.map((_, position) => `<td>${scores[index] ? display(scores[index][position]) : '—'}</td>`).join('')}</tr>`).join('');
   app.innerHTML = `<section class="scoreboard" aria-labelledby="score-title">
     ${scoreHeader(totals, scores.length, limit, snapshot.gaps)}
-    ${cards(totals, [], snapshot.mode === 'teams' && totals.length === 3)}
+    ${cards(totals, [], true)}
   </section>
   ${complete ? `<section class="panel final" aria-labelledby="final-title" ${victory.open ? 'hidden' : ''}>
     <h2 id="final-title" tabindex="-1">النتيجة النهائية</h2>
