@@ -54,6 +54,14 @@ export const FAILED_DECLARATIONS = [
   { label: 'ثلاث جواكر ولون', jokers: 3, units: 4 },
 ];
 
+export function failedDeclarationPenalty(declaration, type, config) {
+  if (declaration == null) return 0;
+  const { jokers, units } = FAILED_DECLARATIONS[declaration] ?? {};
+  const solo = config?.mode === 'solo';
+  if (solo && TYPES[type]?.factor > 1 && jokers === 1 && units === 1) return 200;
+  return units * (solo ? 100 : 200);
+}
+
 export function jokerLimit({ jokers, baseRounds } = {}) {
   return baseRounds === 9 || jokers === 2 ? 2 : 3;
 }
@@ -124,12 +132,10 @@ export function scoreRound(round, config, downAllowed = true) {
     if (!Array.isArray(hands) || hands.length > seats) throw new Error('عدد النازلين غير صالح.');
     let score = -30 * factor;
     if (index !== winner) {
-      const declaration = failed[index];
-      const units = declaration == null ? 0 : FAILED_DECLARATIONS[declaration]?.units;
       score = (seats - hands.length) * 100 * factor
         + hands.reduce((sum, hand) => sum + cardValue(hand), 0) * factor
         + (factor > 1 && penalty === index ? 25 * factor : 0)
-        + units * seats * 100;
+        + failedDeclarationPenalty(failed[index], type, config);
     }
     if (!Number.isFinite(score)) throw new Error('نقاط اللعبة غير صالحة أو كبيرة جداً.');
     return overrides[index] == null ? score : manualValue(overrides[index]);
