@@ -929,6 +929,14 @@ app.addEventListener('click', ({ target }) => {
 reset.addEventListener('click', () => {
   if (watching || liveBusy) return;
   if (!confirm('هل تريد بدء مباراة جديدة؟ سيتم مسح الأسماء واللعبات الحالية.')) return;
+  if (settings.noExtension !== DEFAULT_SETTINGS.noExtension) {
+    settings = { ...settings, noExtension: DEFAULT_SETTINGS.noExtension };
+    try {
+      saveSettings(storage, settings);
+    } catch {
+      announce('تعذّر حفظ الإعدادات على هذا الجهاز.');
+    }
+  }
   if (!sharedId) liveMessage = '';
   editing = null;
   manualIndex = null;
