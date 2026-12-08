@@ -139,17 +139,32 @@ export function scoreRound(round, config, downAllowed = true) {
   });
 }
 
+export function rankScores(totals, scores) {
+  const history = [];
+  let previous = totals.map(() => 0);
+  for (const scoresInRound of scores.slice(0, -1)) {
+    previous = previous.map((total, index) => total + scoresInRound[index]);
+    history.unshift(previous);
+  }
+  const snapshots = [totals, ...history];
+  return totals.map((_, player) => totals.filter((_, other) => {
+    const distinct = snapshots.find(points => points[other] !== points[player]);
+    return distinct && distinct[other] < distinct[player];
+  }).length);
+}
+
 export function standings(rounds, config) {
   const positions = participants(config);
   const scoringLimit = roundLimit(rounds, config);
   const zatIndex = rounds.findIndex(round => round.type === HIND_ZAT);
   const limit = zatIndex === -1 ? scoringLimit : zatIndex + 1;
   const active = rounds.slice(0, limit);
-  const totals = active.reduce((totals, round, index) =>
-    scoreRound(round, config, allowsDown(index, scoringLimit)).map((score, index) => totals[index] + score), positions.map(() => 0));
+  const scores = active.map((round, index) => scoreRound(round, config, allowsDown(index, scoringLimit)));
+  const totals = scores.reduce((totals, row) => row.map((score, index) => totals[index] + score), positions.map(() => 0));
+  const ranks = rankScores(totals, scores);
   const complete = active.length === limit;
-  const winners = zatIndex !== -1 ? [rounds[zatIndex].winner] : complete ? positions.filter(index => totals[index] === Math.min(...totals)) : [];
-  return { limit, totals, complete, winners, ...(zatIndex !== -1 ? { reason: 'hind-zat' } : {}) };
+  const winners = zatIndex !== -1 ? [rounds[zatIndex].winner] : complete ? positions.filter(index => ranks[index] === 0) : [];
+  return { limit, totals, ranks, complete, winners, ...(zatIndex !== -1 ? { reason: 'hind-zat' } : {}) };
 }
 
 export function recordRound(rounds, round, index = rounds.length, config) {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cardValue, recommendationText, scoreGaps, scoreRound, standings, recordRound, removeRound, saveMatch, loadMatch, STORAGE_KEY } from '../scoring.mjs';
+import { cardValue, recommendationText, scoreGaps, scoreRound, rankScores, standings, recordRound, removeRound, saveMatch, loadMatch, STORAGE_KEY } from '../scoring.mjs';
 
 function round(type = 0, penalty = null, down = [[], [], []], winner = 0) {
   return { type, penalty, down, winner, ...(type === 2 ? { jokerCount: 1 } : {}) };
@@ -57,7 +57,7 @@ test('تمديد المباراة في اللعبة الخامسة لكل نوع
 test('إعادة الحساب بعد التعديل والحذف والتراجع مع استعادة اللعبات المعلّقة', () => {
   const original = [round(2), ...Array.from({ length: 6 }, () => round())];
   const edited = recordRound(original, round(), 0);
-  assert.deepEqual(standings(edited), { limit: 5, totals: [-150, 1000, 1000], complete: true, winners: [0] });
+  assert.deepEqual(standings(edited), { limit: 5, totals: [-150, 1000, 1000], ranks: [0, 1, 1], complete: true, winners: [0] });
   assert.equal(edited.length, 7);
   assert.deepEqual(standings(recordRound(edited, round(2), 0)), standings(original));
   assert.equal(standings(removeRound(original, 0)).limit, 5);
@@ -65,11 +65,22 @@ test('إعادة الحساب بعد التعديل والحذف والتراج�
   assert.equal(standings(removeRound(original)).complete, false);
 });
 
-test('النتيجة النهائية تسمح بالتعادل في أقل مجموع', () => {
-  const zeroHands = [[0, 0], [0, 0], []];
-  const rounds = [round(1, 2, zeroHands, 0), round(1, 2, zeroHands, 1),
-    round(0, null, zeroHands, 0), round(0, null, zeroHands, 1), round(0, null, zeroHands, 2)];
-  assert.deepEqual(standings(rounds).winners, [0, 1]);
+test('النتيجة النهائية تفك تعادل الصدارة بالرجوع للمجموع السابق', () => {
+  const rounds = [[20, 30, 80], [10, 15, 60], [10, 15, 60], [10, 15, 60], [30, 5, 60]]
+    .map(overrides => ({ ...round(1), overrides }));
+  assert.deepEqual(standings(rounds.slice(0, -1)).totals, [50, 75, 260]);
+  assert.deepEqual(standings(rounds).totals, [80, 80, 320]);
+  assert.deepEqual(standings(rounds).winners, [0]);
+
+  const alwaysTied = rounds.map(round => ({ ...round, overrides: [20, 20, 60] }));
+  assert.deepEqual(standings(alwaysTied).winners, [0, 1]);
+});
+
+test('التعادل على المركز الأخير يُحسم بالأحدث من المجاميع السابقة المختلفة', () => {
+  assert.deepEqual(rankScores([80, 220, 220], [[50, 90, 110], [20, 10, -10], [10, 120, 120]]), [0, 1, 2]);
+  assert.deepEqual(rankScores([90, 90, 250], [[50, 65, 70], [40, 25, 180]]), [0, 1, 2]);
+  assert.deepEqual(rankScores([90, 90, 250], [[40, 50, 70], [30, 10, 90], [20, 30, 90]]), [1, 0, 2]);
+  assert.deepEqual(rankScores([90, 90, 250], [[90, 90, 250]]), [0, 0, 2]);
 });
 
 test('حفظ المباراة واستعادتها من التخزين في جلسة جديدة', () => {

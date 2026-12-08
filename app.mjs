@@ -1,8 +1,8 @@
 import { DEFAULT_SETTINGS, THEMES, loadSettings, matchRules, normalizeBrand, saveSettings } from './settings.mjs?v=2.10.0';
-import { configured, createLive, liveNow, liveSnapshot, publishLive, stopLive, validLiveId, watchLive } from './live.mjs?v=2.10.5';
-import { archiveMatch, moveRound, readArchive, writeArchive } from './archive.mjs?v=2.10.5';
+import { configured, createLive, liveNow, liveSnapshot, publishLive, stopLive, validLiveId, watchLive } from './live.mjs?v=2.10.6';
+import { archiveMatch, moveRound, readArchive, writeArchive } from './archive.mjs?v=2.10.6';
 import { openKabru, renderWatchedKabru } from './kabru.mjs?v=2.8.3';
-import { latinDigits, TYPES, HIND_ZAT, jokerLimit, FAILED_DECLARATIONS, failedDeclarationPenalty, jokerCapacity, hasLoserDeclaration, declaredJokers, roundLimit, allowsKhalasa, allowsDown, allowsPenalty, matchConfig, STORAGE_KEY, loadMatch, saveMatch, recommendationText, scoreGaps, scoreRound, standings, recordRound, removeRound } from './scoring.mjs?v=2.10.5';
+import { latinDigits, TYPES, HIND_ZAT, jokerLimit, FAILED_DECLARATIONS, failedDeclarationPenalty, jokerCapacity, hasLoserDeclaration, declaredJokers, roundLimit, allowsKhalasa, allowsDown, allowsPenalty, matchConfig, STORAGE_KEY, loadMatch, saveMatch, recommendationText, scoreGaps, scoreRound, rankScores, standings, recordRound, removeRound } from './scoring.mjs?v=2.10.6';
 
 const app = document.querySelector('#app');
 const reset = document.querySelector('#reset');
@@ -259,23 +259,16 @@ function recommendations(totals, gaps) {
   }).join('');
 }
 
-function cards(totals, winners = [], showStandings = false) {
-  const first = Math.min(...totals);
-  const last = Math.max(...totals);
-  const rankSolo = showStandings && solo() && first < last;
-  const rankTeams = showStandings && !solo() && totals.length === 3;
-  const ranked = rankSolo || rankTeams;
+function cards(totals, winners = [], ranks = []) {
+  const lastRank = Math.max(0, ...ranks);
+  const ranked = lastRank > 0;
   const labels = ['المتصدر', 'الثاني', 'الثالث', 'الرابع'];
-  const teamLabels = ['المتصدر', 'الثاني', 'الخباص'];
   return `<div class="scores ${totals.length === 5 ? 'five-scores' : ''} ${ranked ? 'scores-ranked' : ''}" style="--participants: ${totals.length}">${totals.map((total, team) => {
-    let label = '';
-    if (ranked) {
-      const rank = totals.filter(points => points < total).length;
-      label = rankTeams ? teamLabels[rank] : labels[rank];
-      if (rankSolo && total === last) label = 'الخباص';
-    }
+    const rank = ranks[team];
+    const label = ranked ? (rank === lastRank ? 'الخباص' : labels[rank]) : '';
+    const leading = winners.includes(team) || label === 'المتصدر';
     return `
-    <div class="score-card ${winners.includes(team) || label === 'المتصدر' ? 'leading' : ''}">
+    <div class="score-card ${leading ? 'leading' : label === 'الخباص' ? 'last-place' : ''}">
       ${match.members?.[team]?.some(Boolean)
         ? `<details class="score-members"><summary><h3>${escape(match.names[team])}</h3></summary>
           <span>${match.members[team].filter(Boolean).map(escape).join('، ')}</span></details>`
@@ -472,7 +465,7 @@ function updatePreview() {
   notes.innerHTML = advice;
   notes.hidden = !advice;
   notes.parentElement.classList.toggle('score-title-with-advice', Boolean(advice));
-  scoreboard.querySelector('.scores').outerHTML = cards(current.totals, [], true);
+  scoreboard.querySelector('.scores').outerHTML = cards(current.totals, [], current.ranks);
   preview.hidden = draft.winner === null;
   if (preview.hidden) {
     preview.replaceChildren();
@@ -492,7 +485,7 @@ function updatePreview() {
       `<div>${escape(match.names[team])}<b>${display(score)}</b>${pencil(team)}</div>`).join('')}</div>`;
     if (editing !== null || draft.overrides?.some(value => value != null)) {
       title.textContent = 'مجموع النقاط المتوقع';
-      scoreboard.querySelector('.scores').outerHTML = cards(projected.totals, [], true);
+      scoreboard.querySelector('.scores').outerHTML = cards(projected.totals, [], projected.ranks);
     }
     const field = document.querySelector('#manual-value');
     if (field) field.placeholder = number.format(scores[manualIndex]);
@@ -634,14 +627,14 @@ function render() {
   const { limit, totals, complete, winners, reason } = current;
   app.innerHTML = `<section class="scoreboard" aria-labelledby="score-title">
     ${scoreHeader(totals, match.rounds.length, limit, scoreGaps(match.rounds, matchConfig(match), current), true)}
-    ${cards(totals, [], true)}
+    ${cards(totals, [], current.ranks)}
   </section>
   ${!complete ? `<section class="panel rematch-panel" aria-label="إعادة المباراة">${rematchControls()}</section>` : ''}
   ${complete ? `<section class="panel final" aria-labelledby="final-title">
     <h2 id="final-title" tabindex="-1">النتيجة النهائية</h2>
     <p>${winners.length === 1 ? 'الفائز' : 'تعادل في المركز الأول'} · ${winners.map(team => escape(match.names[team])).join('، ')}</p>
     ${reason === 'hind-zat' ? '<p class="subtle">سبب الفوز · هند زات</p>' : ''}
-    ${cards(totals, winners)}
+    ${cards(totals, winners, reason === 'hind-zat' ? [] : current.ranks)}
     ${rematchControls()}
   </section>` : ''}
   <div class="dashboard">${!complete || editing !== null ? editor() : ''}${history(limit, totals)}</div>`;
@@ -1026,19 +1019,20 @@ function renderLiveMatch(snapshot) {
     return;
   }
   const { names, scores, totals, limit, complete, winners, reason } = snapshot;
+  const ranks = rankScores(totals, scores.slice(0, limit));
   if (!complete && victory.open) victory.close();
   const rows = Array.from({ length: snapshot.scheduledLimit ?? limit }, (_, index) =>
     `<tr><th scope="row">${number.format(index + 1)}${reason === 'hind-zat' && index === limit - 1 ? ' <small>هند زات</small>' : ''}${index >= limit && scores[index] ? ' <small class="subtle">معلّقة</small>' : ''}</th>
       ${names.map((_, position) => `<td>${scores[index] ? display(scores[index][position]) : '—'}</td>`).join('')}</tr>`).join('');
   app.innerHTML = `<section class="scoreboard" aria-labelledby="score-title">
     ${scoreHeader(totals, scores.length, limit, snapshot.gaps)}
-    ${cards(totals, [], true)}
+    ${cards(totals, [], ranks)}
   </section>
   ${complete ? `<section class="panel final" aria-labelledby="final-title" ${victory.open ? 'hidden' : ''}>
     <h2 id="final-title" tabindex="-1">النتيجة النهائية</h2>
     <p>${winners.length === 1 ? 'الفائز' : 'تعادل في المركز الأول'} · ${winners.map(index => escape(names[index])).join('، ')}</p>
     ${reason === 'hind-zat' ? '<p class="subtle">سبب الفوز · هند زات</p>' : ''}
-    ${cards(totals, winners)}
+    ${cards(totals, winners, reason === 'hind-zat' ? [] : ranks)}
   </section>` : ''}
   <section class="panel history-panel" aria-labelledby="live-history-title">
     <h2 id="live-history-title">سجل اللعبات</h2>
