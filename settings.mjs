@@ -9,7 +9,7 @@ export const THEMES = Object.freeze({
 });
 
 export const DEFAULT_SETTINGS = Object.freeze({
-  name: 'النخبة', theme: 'original', baseRounds: 5, jokers: 3, penaltyEnabled: true,
+  name: 'النخبة', theme: 'original', baseRounds: 5, jokers: 3, penaltyEnabled: true, noExtension: false,
 });
 
 export function normalizeBrand(value) {
@@ -26,6 +26,7 @@ export function normalizeSettings(value) {
     baseRounds: [7, 9].includes(value?.baseRounds) ? value.baseRounds : 5,
     jokers: value?.jokers === 2 ? 2 : 3,
     penaltyEnabled: value?.penaltyEnabled !== false,
+    noExtension: value?.noExtension === true,
   };
 }
 
@@ -43,6 +44,7 @@ export function saveSettings(storage, value) {
   return settings;
 }
 
-export function matchRules({ baseRounds, jokers, penaltyEnabled }) {
-  return baseRounds === 9 ? { baseRounds, jokers: 2, penaltyEnabled: false } : { baseRounds, jokers, penaltyEnabled };
+export function matchRules({ baseRounds, jokers, penaltyEnabled, noExtension = false }) {
+  return baseRounds === 9 ? { baseRounds, jokers: 2, penaltyEnabled: false, noExtension }
+    : { baseRounds, jokers, penaltyEnabled, noExtension };
 }

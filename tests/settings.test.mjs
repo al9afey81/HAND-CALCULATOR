@@ -16,9 +16,10 @@ test('six themes, local persistence and default restoration', () => {
   assert.deepEqual(loadSettings(first), DEFAULT_SETTINGS);
   assert.equal(Object.keys(THEMES).length, 6);
   for (const theme of Object.keys(THEMES)) {
-    const settings = saveSettings(first, { name: '  الديوانية  ', theme, baseRounds: 7, jokers: 2, penaltyEnabled: false });
+    const settings = saveSettings(first, { name: '  الديوانية  ', theme, baseRounds: 7, jokers: 2, penaltyEnabled: false, noExtension: true });
     assert.deepEqual(loadSettings(first), settings);
     assert.equal(settings.name, 'الديوانية');
+    assert.equal(settings.noExtension, true);
   }
   assert.deepEqual(loadSettings(second), DEFAULT_SETTINGS);
   assert.deepEqual(saveSettings(first, DEFAULT_SETTINGS), DEFAULT_SETTINGS);
@@ -30,13 +31,17 @@ for (const [mode, count] of [['teams', 2], ['teams', 3], ['solo', 3], ['solo', 4
   const round = type => ({ type, winner: 0, down: names.map(() => []), penalty: 1 });
   test(`${mode}/${count} supports both schedules, final-round restrictions, and archive/viewer scores`, () => {
     for (const baseRounds of [5, 7]) {
-      for (const extend of [false, true]) {
-        const match = { id: 'sample', mode, names, baseRounds, jokers: 2, penaltyEnabled: false, rounds: [] };
+      for (const { specialRound, noExtension } of [
+        { specialRound: false, noExtension: false },
+        { specialRound: true, noExtension: false },
+        { specialRound: true, noExtension: true },
+      ]) {
+        const match = { id: 'sample', mode, names, baseRounds, jokers: 2, penaltyEnabled: false, noExtension, rounds: [] };
         const config = matchConfig(match);
-        const limit = baseRounds + (extend ? 2 : 0);
+        const limit = baseRounds + (specialRound && !noExtension ? 2 : 0);
         for (let i = 0; i < limit; i++) {
           if (i === limit - 1) assert.throws(() => recordRound(match.rounds, round(0), i, config), /الخالصة/);
-          const next = round(extend && i === baseRounds - 1 ? 2 : 1);
+          const next = round(specialRound && (i === baseRounds - 1 || (noExtension && i === 0)) ? 2 : 1);
           if (i === limit - 1) next.down[1] = [10];
           match.rounds = recordRound(match.rounds, next, i, config);
         }
