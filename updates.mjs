@@ -3,9 +3,11 @@ const checkButton = document.querySelector('#check-update');
 const applyButton = document.querySelector('#apply-update');
 const banner = document.querySelector('#update-banner');
 const notice = document.querySelector('#notice');
+const watchingLive = new URLSearchParams(window.location.hash.slice(1)).has('live');
 let available;
 let checking;
 let noticeTimer;
+let reloading = false;
 
 function isNewer(candidate) {
   if (!/^\d+\.\d+\.\d+$/.test(candidate)) return false;
@@ -70,7 +72,13 @@ async function updateNow() {
 }
 
 function checkSilently() {
-  check().catch(() => {});
+  if (reloading) return;
+  check().then(update => {
+    // The live viewer is read-only; reload it without interrupting the scorekeeper.
+    if (!watchingLive || !update || reloading) return;
+    reloading = true;
+    window.location.replace(freshURL());
+  }).catch(() => {});
 }
 
 checkButton.hidden = false;
@@ -81,3 +89,8 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden) checkSilently();
 });
 checkSilently();
+if (watchingLive) {
+  setInterval(() => {
+    if (!document.hidden) checkSilently();
+  }, 60_000);
+}
