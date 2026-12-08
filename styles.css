@@ -190,7 +190,6 @@ body > #live-panel .subtle { color: inherit; }
 .score-rank { color: #f4d799; font-size: clamp(10px, 1.15vw, 15px); line-height: 1.35; }
 .score-card .positive { color: var(--gold); }
 .score-card .negative { color: #a4ed73; }
-.score-card.leading { border-color: var(--gold); }
 .dashboard { display: grid; gap: 15px; align-items: start; }
 .teams { display: grid; gap: 3px; }
 .team {
@@ -931,4 +930,16 @@ body:has(#kabru-dialog[open]) > :not(#kabru-dialog) { visibility: hidden; }
 @media (max-width: 370px) {
   #theme-options { grid-template-columns: minmax(0, 1fr); }
   .theme-card { min-height: 44px; }
+}
+
+.score-card.leading {
+  background: #17643b;
+  border-color: #53a976;
+}
+.score-card.last-place {
+  background: #8c282f;
+  border-color: #db777c;
+}
+.score-card:is(.leading, .last-place) :is(.score-rank, .points, b) {
+  color: #fff8e9;
 }
