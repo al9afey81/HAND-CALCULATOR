@@ -66,7 +66,7 @@ test('a fixed nine-round match suppresses penalty and third joker independently 
   const storage = { getItem: key => store.get(key), setItem: (key,value) => store.set(key,value) };
   saveSettings(storage, { baseRounds: 9, jokers: 3, penaltyEnabled: true });
   assert.equal(loadSettings(storage).baseRounds, 9);
-  assert.deepEqual(matchRules(loadSettings(storage)), {baseRounds:9,jokers:2,penaltyEnabled:false});
+  assert.deepEqual(matchRules(loadSettings(storage)), {baseRounds:9,jokers:2,penaltyEnabled:false,noExtension:false});
   const fixed = { ...teams, baseRounds: 9, jokers: 3, penaltyEnabled: true };
   assert.equal(scoreRound({ ...game(), penalty:1 },fixed)[1],400);
   for (const illegal of [game(5), game(8), { ...game(), failed: [null,2] }, { ...game(), failed: [null,6] }]) {

@@ -80,10 +80,10 @@ export function declaredJokers(round, except) {
     index === round.winner || index === except ? sum : sum + (FAILED_DECLARATIONS[declaration]?.jokers ?? 0), 0);
 }
 
-export function roundLimit(rounds, { baseRounds } = {}) {
+export function roundLimit(rounds, { baseRounds, noExtension = false } = {}) {
   if (baseRounds === 9) return 9;
   const base = baseRounds === 7 ? 7 : 5;
-  return base + (rounds.some(round => TYPES[round.type]?.factor >= 4) ? 2 : 0);
+  return base + (!noExtension && rounds.some(round => TYPES[round.type]?.factor >= 4) ? 2 : 0);
 }
 
 export function allowsKhalasa(rounds, index, config) {
@@ -284,7 +284,7 @@ export const STORAGE_KEY = 'hind-calculator.v1';
 export function matchConfig(match) {
   return {
     mode: match.mode ?? 'teams', count: match.names.length, jokers: match.jokers,
-    baseRounds: match.baseRounds, penaltyEnabled: match.penaltyEnabled,
+    baseRounds: match.baseRounds, penaltyEnabled: match.penaltyEnabled, noExtension: match.noExtension,
   };
 }
 
@@ -308,7 +308,7 @@ export function loadMatch(storage) {
     if (match.rounds.length > maxRounds) return null;
     for (const round of match.rounds) scoreRound(round, config);
     if (standings(match.rounds, config).totals.some(total => !Number.isFinite(total))) return null;
-    const { names, rounds, mode, pending, id, endedAt, jokers, members, baseRounds, penaltyEnabled } = match;
+    const { names, rounds, mode, pending, id, endedAt, jokers, members, baseRounds, penaltyEnabled, noExtension } = match;
     const redo = Array.isArray(match.redo) && rounds.length + match.redo.length <= maxRounds ? match.redo : [];
     for (const round of redo) scoreRound(round, config);
     return { names, rounds, ...(mode === undefined ? {} : { mode }), ...(pending ? { pending } : {}),
@@ -316,6 +316,7 @@ export function loadMatch(storage) {
       ...(jokers === 2 || jokers === 3 ? { jokers } : {}),
       ...([5, 7, 9].includes(baseRounds) ? { baseRounds } : {}),
       ...(typeof penaltyEnabled === 'boolean' ? { penaltyEnabled } : {}),
+      ...(typeof noExtension === 'boolean' ? { noExtension } : {}),
       ...(typeof id === 'string' ? { id } : {}),
       ...(Number.isFinite(endedAt) ? { endedAt } : {}),
       ...(redo.length ? { redo } : {}) };

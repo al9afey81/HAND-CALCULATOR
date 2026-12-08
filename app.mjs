@@ -1,8 +1,8 @@
-import { DEFAULT_SETTINGS, THEMES, loadSettings, matchRules, normalizeBrand, saveSettings } from './settings.mjs?v=2.10.0';
-import { configured, createLive, liveNow, liveSnapshot, publishLive, stopLive, validLiveId, watchLive } from './live.mjs?v=2.10.6';
-import { archiveMatch, moveRound, readArchive, writeArchive } from './archive.mjs?v=2.10.6';
+import { DEFAULT_SETTINGS, THEMES, loadSettings, matchRules, normalizeBrand, saveSettings } from './settings.mjs?v=2.10.7';
+import { configured, createLive, liveNow, liveSnapshot, publishLive, stopLive, validLiveId, watchLive } from './live.mjs?v=2.10.7';
+import { archiveMatch, moveRound, readArchive, writeArchive } from './archive.mjs?v=2.10.7';
 import { openKabru, renderWatchedKabru } from './kabru.mjs?v=2.8.3';
-import { latinDigits, TYPES, HIND_ZAT, jokerLimit, FAILED_DECLARATIONS, failedDeclarationPenalty, jokerCapacity, hasLoserDeclaration, declaredJokers, roundLimit, allowsKhalasa, allowsDown, allowsPenalty, matchConfig, STORAGE_KEY, loadMatch, saveMatch, recommendationText, scoreGaps, scoreRound, rankScores, standings, recordRound, removeRound } from './scoring.mjs?v=2.10.6';
+import { latinDigits, TYPES, HIND_ZAT, jokerLimit, FAILED_DECLARATIONS, failedDeclarationPenalty, jokerCapacity, hasLoserDeclaration, declaredJokers, roundLimit, allowsKhalasa, allowsDown, allowsPenalty, matchConfig, STORAGE_KEY, loadMatch, saveMatch, recommendationText, scoreGaps, scoreRound, rankScores, standings, recordRound, removeRound } from './scoring.mjs?v=2.10.7';
 
 const app = document.querySelector('#app');
 const reset = document.querySelector('#reset');
@@ -1239,7 +1239,7 @@ document.querySelector('#theme-options').innerHTML = Object.entries(THEMES).map(
 
 function renderRuleOptions() {
   const fixed = settingsFields.baseRounds.value === '9';
-  for (const input of [settingsFields.jokers, settingsFields.penaltyEnabled]) {
+  for (const input of [settingsFields.jokers, settingsFields.penaltyEnabled, settingsFields.noExtension]) {
     input.disabled = input.closest('label').hidden = fixed;
   }
   document.querySelector('#settings-penalty-note').hidden = fixed;
@@ -1279,6 +1279,7 @@ document.querySelector('#settings-open').addEventListener('click', () => {
   settingsFields.baseRounds.value = String(settings.baseRounds);
   settingsFields.jokers.value = String(settings.jokers);
   settingsFields.penaltyEnabled.checked = settings.penaltyEnabled;
+  settingsFields.noExtension.checked = settings.noExtension;
   renderRuleOptions();
   refreshSettingsLock();
   settingsDialog.showModal();
@@ -1291,6 +1292,7 @@ settingsForm.addEventListener('submit', event => {
     baseRounds: Number(settingsFields.baseRounds.value),
     jokers: settingsFields.baseRounds.value === '9' ? settings.jokers : Number(settingsFields.jokers.value),
     penaltyEnabled: settingsFields.penaltyEnabled.checked,
+    noExtension: settingsFields.baseRounds.value === '9' ? settings.noExtension : settingsFields.noExtension.checked,
   };
   updateSettings({ ...rules, name: settingsFields.name.value, theme: settingsFields.theme.value });
 });
