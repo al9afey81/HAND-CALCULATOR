@@ -65,7 +65,7 @@ h1, h2, h3, p { margin: 0; }
   margin-inline: auto;
   aspect-ratio: 1672 / 324;
 }
-.edition-panel:has(+ .last-round-alert:not([hidden])) {
+.edition-panel.last-round {
   filter: drop-shadow(0 0 5px #f6b9429c);
   animation: last-round-glow 1.8s ease-in-out 3;
 }
@@ -87,7 +87,7 @@ h1, h2, h3, p { margin: 0; }
   50% { filter: drop-shadow(0 0 10px #ffc65ce0); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .edition-panel:has(+ .last-round-alert:not([hidden])) { animation: none; }
+  .edition-panel.last-round { animation: none; }
 }
 .edition-panel::after {
   position: absolute;

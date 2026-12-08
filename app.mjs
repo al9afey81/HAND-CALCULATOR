@@ -593,8 +593,9 @@ function renderSetupFields() {
 }
 
 function updateLastRoundAlert(played, result) {
-  const alert = document.querySelector('#last-round-alert');
-  alert.hidden = !result || result.complete || played !== result.limit - 1;
+  const lastRound = Boolean(result && !result.complete && played === result.limit - 1);
+  document.querySelector('#last-round-alert').hidden = !lastRound;
+  document.querySelector('.edition-panel').classList.toggle('last-round', lastRound);
 }
 
 function render() {
