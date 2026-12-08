@@ -592,7 +592,14 @@ function renderSetupFields() {
   document.querySelector('#start-match').hidden = !setupCount;
 }
 
+function updateLastRoundAlert(played, result) {
+  const alert = document.querySelector('#last-round-alert');
+  alert.hidden = !result || result.complete || played !== result.limit - 1;
+}
+
 function render() {
+  const current = match ? matchStandings() : null;
+  updateLastRoundAlert(match?.rounds.length, current);
   app.before(livePanel, liveStart);
   liveStart.hidden = true;
   renderSharing();
@@ -623,7 +630,6 @@ function render() {
     renderSetupFields();
     return;
   }
-  const current = matchStandings();
   const { limit, totals, complete, winners, reason } = current;
   app.innerHTML = `<section class="scoreboard" aria-labelledby="score-title">
     ${scoreHeader(totals, match.rounds.length, limit, scoreGaps(match.rounds, matchConfig(match), current), true)}
@@ -1011,6 +1017,7 @@ function renderLiveMatch(snapshot) {
   const celebrateNow = snapshot?.complete && (!match?.complete || (snapshot.reason === 'hind-zat'
     && (match.reason !== snapshot.reason || match.winners[0] !== snapshot.winners[0])));
   match = snapshot;
+  updateLastRoundAlert(snapshot?.scores.length, snapshot);
   applyBrand(snapshot?.brand);
   renderWatchedKabru(snapshot?.kabru, snapshot?.names, liveNow);
   if (!snapshot) {
