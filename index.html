@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="calculator-version" content="2.10.10">
+  <meta name="calculator-version" content="2.10.11">
   <meta name="theme-color" content="#123e31">
   <meta name="description" content="حساب نقاط لعبة الهند للأفرقة واللعب الفردي.">
   <title>حاسبة الهند – النخبة</title>
-  <link rel="stylesheet" href="./styles.css?v=2.10.10">
+  <link rel="stylesheet" href="./styles.css?v=2.10.11">
 </head>
 <body>
   <header class="masthead">
@@ -23,8 +23,10 @@
         <h1><span aria-hidden="true">♠</span> حاسبة الهند <span aria-hidden="true">♠</span></h1>
         <button id="reset" class="reset" type="button" hidden>مباراة جديدة <span aria-hidden="true">+</span></button>
       </div>
-      <div class="edition-panel" role="img" aria-label="النخبة"><bdi id="edition-name" hidden></bdi></div>
-      <p id="last-round-alert" class="last-round-alert" hidden><span aria-hidden="true">⚠</span> آخر لعبة</p>
+      <div class="edition-row">
+        <div class="edition-panel" role="img" aria-label="النخبة"><bdi id="edition-name" hidden></bdi></div>
+        <p id="last-round-alert" class="last-round-alert" hidden><span aria-hidden="true">⚠</span> آخر لعبة</p>
+      </div>
     </div>
   </header>
   <aside class="update-banner shell" id="update-banner" hidden>
@@ -90,7 +92,7 @@
       <div id="archive-content"></div>
     </section>
   </dialog>
-  <footer class="version">الإصدار <bdi>2.10.10</bdi></footer>
+  <footer class="version">الإصدار <bdi>2.10.11</bdi></footer>
   <div id="notice" role="status" aria-live="polite"></div>
   <dialog id="kabru-dialog" aria-labelledby="kabru-title">
     <div class="kabru-screen">

@@ -685,20 +685,33 @@ body:has(#kabru-dialog[open]) > :not(#kabru-dialog) { visibility: hidden; }
   box-shadow: none;
 }
 @media (min-width: 720px) {
-  .live-viewer .masthead-inner { display: grid; }
-  .live-viewer .masthead-top { grid-area: 1 / 1; }
-  .live-viewer .edition-panel { grid-area: 2 / 1; }
+  .live-viewer .edition-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .live-viewer .edition-row .edition-panel { margin-inline: 0; min-width: 0; }
   .live-viewer .last-round-alert {
-    grid-area: 1 / 1;
-    place-self: center end;
-    z-index: 1;
+    flex: none;
     margin: 0;
-    margin-inline-end: 2%;
-    padding: 3px 12px;
-    font-size: clamp(13px, 1.6vw, 18px);
+    margin-inline-start: clamp(8px, 1.2vw, 16px);
+    padding: 4px 16px;
+    border-radius: 0;
+    font-size: clamp(16px, 1.9vw, 24px);
     line-height: 1.4;
     white-space: nowrap;
+    animation: last-round-flash 1.8s step-end infinite;
   }
+}
+@keyframes last-round-flash {
+  50% {
+    background: var(--gold);
+    color: var(--green-deep);
+    box-shadow: 0 0 12px var(--gold);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-viewer .last-round-alert { animation: none; }
 }
 
 .live-viewer[data-viewer-density="compact"] .scoreboard,
