@@ -151,8 +151,9 @@ for (const config of phaseTwoModes) {
     const unspecified = { ...regular(2), jokerCount: null };
     assert.deepEqual(standings(recordRound([], unspecified, 0, config), config).totals,
       scoreRound(regular(2), config));
-    assert.throws(() => recordRound([], { ...unspecified, failed }, 0, config), /حدّد/);
-    assert.throws(() => recordRound([], { ...unspecified, failed: [null, 3] }, 0, config), /حدّد/);
+    const combined = recordRound([], { ...unspecified, failed }, 0, config)[0];
+    assert.deepEqual(scoreRound(combined, config), scoreRound({ ...combined, jokerCount: 0 }, config));
+    assert.doesNotThrow(() => recordRound([], { ...unspecified, failed: [null, 3] }, 0, config));
     assert.doesNotThrow(() => recordRound([], { ...regular(2), failed: [null, 1] }, 0, config));
     assert.throws(() => recordRound([], { ...regular(5), failed: [null, 3] }, 0, config), /الجياكر/);
     assert.doesNotThrow(() => recordRound([], { ...regular(4), failed: [null, 4] }, 0, config));
