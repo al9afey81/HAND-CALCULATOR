@@ -67,7 +67,8 @@ export function jokerCapacity(round, config) {
   const rule = TYPES[round.type];
   if (!rule) return null;
   if (round.type === HIND_ZAT) return 0;
-  const jokers = rule.jokers ?? round.jokerCount;
+  // A combined win does not reserve a joker unless an older round recorded one.
+  const jokers = rule.jokers ?? round.jokerCount ?? 0;
   return rule.jokers !== null || jokers === 0 || jokers === 1 ? jokerLimit(config) - jokers : null;
 }
 
@@ -182,8 +183,7 @@ export function recordRound(rounds, round, index = rounds.length, config) {
   }
   const capacity = jokerCapacity(round, config);
   if (hasLoserDeclaration(round)) {
-    if (capacity === null) throw new Error('حدّد هل كان الفوز بجيكر أو بلون.');
-    if (capacity === 0 || declaredJokers(round) > capacity) {
+    if (capacity === null || capacity === 0 || declaredJokers(round) > capacity) {
       throw new Error('الإعلان يتجاوز عدد الجياكر المتاحة.');
     }
   }
@@ -222,7 +222,7 @@ export function scoreGaps(rounds, config, current = standings(rounds, config)) {
     let tableWin;
     for (const { type, factor } of types) {
       for (const penalty of penaltyAllowed && factor > 1 ? [null, ...opponents] : [null]) {
-        const round = { winner, type, penalty, ...(type === 2 ? { jokerCount: 0 } : {}) };
+        const round = { winner, type, penalty };
         try {
           const next = standings(recordRound(rounds, round, rounds.length, config), config);
           const outcome = { gap, type, ...(penalty === null ? {} : { penalty }) };

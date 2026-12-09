@@ -1,8 +1,8 @@
 import { DEFAULT_SETTINGS, THEMES, loadSettings, matchRules, normalizeBrand, saveSettings } from './settings.mjs?v=2.10.7';
-import { configured, createLive, liveNow, liveSnapshot, publishLive, stopLive, validLiveId, watchLive } from './live.mjs?v=2.10.7';
-import { archiveMatch, moveRound, readArchive, writeArchive } from './archive.mjs?v=2.10.7';
+import { configured, createLive, liveNow, liveSnapshot, publishLive, stopLive, validLiveId, watchLive } from './live.mjs?v=2.10.13';
+import { archiveMatch, moveRound, readArchive, writeArchive } from './archive.mjs?v=2.10.13';
 import { openKabru, renderWatchedKabru } from './kabru.mjs?v=2.8.3';
-import { latinDigits, TYPES, HIND_ZAT, jokerLimit, FAILED_DECLARATIONS, failedDeclarationPenalty, jokerCapacity, hasLoserDeclaration, declaredJokers, roundLimit, allowsKhalasa, allowsDown, allowsPenalty, matchConfig, STORAGE_KEY, loadMatch, saveMatch, recommendationText, scoreGaps, scoreRound, rankScores, standings, recordRound, removeRound } from './scoring.mjs?v=2.10.7';
+import { latinDigits, TYPES, HIND_ZAT, jokerLimit, FAILED_DECLARATIONS, failedDeclarationPenalty, jokerCapacity, declaredJokers, roundLimit, allowsKhalasa, allowsDown, allowsPenalty, matchConfig, STORAGE_KEY, loadMatch, saveMatch, recommendationText, scoreGaps, scoreRound, rankScores, standings, recordRound, removeRound } from './scoring.mjs?v=2.10.13';
 
 const app = document.querySelector('#app');
 const reset = document.querySelector('#reset');
@@ -335,7 +335,6 @@ function editor() {
           </select>
           <div class="team-fields" id="fields-${team}"></div>
         </div>`).join('')}</div>
-      <div class="round-field" id="winner-joker"></div>
       <div class="round-field penalty" id="penalty"></div>
       <div class="preview" id="preview" aria-live="polite" hidden></div>
       <div id="manual-editor"></div>
@@ -370,13 +369,9 @@ function fitDeclarations() {
   });
 }
 
-function declarationCapacity() {
-  return jokerCapacity(draft, matchConfig(match)) ?? (TYPES[draft.type]?.jokers === null ? jokerLimit(matchConfig(match)) : 0);
-}
-
 function renderDeclarationOptions() {
   const config = matchConfig(match);
-  const capacity = declarationCapacity();
+  const capacity = jokerCapacity(draft, config) ?? 0;
   document.querySelectorAll('[data-failed]').forEach(select => {
     const team = Number(select.dataset.failed);
     const remaining = capacity - declaredJokers(draft, team);
@@ -391,20 +386,9 @@ function renderDeclarationOptions() {
   });
 }
 
-function renderWinnerJoker() {
-  const field = document.querySelector('#winner-joker');
-  field.hidden = TYPES[draft.type]?.jokers !== null || !hasLoserDeclaration(draft);
-  field.innerHTML = field.hidden ? '' : `<label for="joker-count">الهند بـ</label>
-    <select id="joker-count">
-      <option value="">اختر جيكر أو لون</option>
-      <option value="1" ${draft.jokerCount === 1 ? 'selected' : ''}>جيكر</option>
-      <option value="0" ${draft.jokerCount === 0 ? 'selected' : ''}>لون</option>
-    </select>`;
-}
-
 function renderFields() {
   const downAllowed = draft.type !== HIND_ZAT && draftAllowsDown();
-  const showDeclarations = declarationCapacity() > 0;
+  const showDeclarations = jokerCapacity(draft, matchConfig(match)) > 0;
   positions().forEach(team => {
     document.querySelector(`#team-${team}`).classList.toggle('selected', draft.winner === team);
     const fields = document.querySelector(`#fields-${team}`);
@@ -426,7 +410,6 @@ function renderFields() {
     if (downAllowed) renderHands(team);
   });
   renderDeclarationOptions();
-  renderWinnerJoker();
   const penalty = document.querySelector('#penalty');
   penalty.hidden = !draft.type || draft.type === HIND_ZAT || !allowsPenalty(matchConfig(match));
   penalty.innerHTML = penalty.hidden ? '' : `<label for="penalty-team">الشرهة</label>
@@ -737,10 +720,6 @@ app.addEventListener('change', ({ target }) => {
     });
     renderManual();
     renderFields();
-  } else if (target.id === 'joker-count') {
-    draft.jokerCount = target.value === '' ? null : Number(target.value);
-    renderDeclarationOptions();
-    updatePreview();
   } else if ('down' in target.dataset) {
     const team = Number(target.dataset.down);
     draft.down[team] = Array.from({ length: Number(target.value) }, (_, player) => draft.down[team][player] ?? '');
@@ -749,9 +728,7 @@ app.addEventListener('change', ({ target }) => {
   } else if ('failed' in target.dataset) {
     draft.failed ??= [];
     draft.failed[target.dataset.failed] = target.value === '' ? null : Number(target.value);
-    if (!hasLoserDeclaration(draft)) draft.jokerCount = null;
     renderDeclarationOptions();
-    renderWinnerJoker();
     updatePreview();
   } else if (target.id === 'penalty-team') {
     draft.penalty = target.value === '' ? null : Number(target.value);
