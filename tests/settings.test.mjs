@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_SETTINGS, THEMES, loadSettings, saveSettings } from '../settings.mjs';
-import { HIND_ZAT, loadMatch, matchConfig, recordRound, saveMatch, scoreRound, standings } from '../scoring.mjs';
+import { HIND_ZAT, loadMatch, matchConfig, changeMatchRules, recordRound, saveMatch, scoreRound, standings } from '../scoring.mjs';
 import { archiveMatch } from '../archive.mjs';
 import { decodeLiveSnapshot, liveSnapshot } from '../live.mjs';
 
@@ -95,4 +95,31 @@ test('legacy saves keep their rules and nine-round undo and early television fin
   assert.deepEqual(loadMatch(storage), nine);
   const early = { ...nine, rounds: [round, { type: HIND_ZAT, winner: 1 }] };
   assert.equal(decodeLiveSnapshot(JSON.stringify(liveSnapshot(early))).scheduledLimit, 9);
+});
+
+test('mid-match rule changes preserve the ledger, redo, and previous scoring rules', () => {
+  const special = { type: 5, winner: 0, penalty: 1, down: [[], [10], []] };
+  const ordinary = { type: 1, winner: 2 };
+  const original = { id: 'mid-match', names: ['ألف', 'باء', 'جيم'], rounds: [special, ...Array(5).fill(ordinary)], redo: [ordinary] };
+  const originalConfig = matchConfig(original);
+  const changed = changeMatchRules(original, { baseRounds: 9, jokers: 2, penaltyEnabled: false, noExtension: false });
+  const storage = memoryStorage();
+  saveMatch(storage, changed);
+  const restored = loadMatch(storage);
+  const config = matchConfig(restored);
+  assert.deepEqual(restored.names, original.names);
+  assert.equal(restored.redo.length, 1);
+  assert.deepEqual(standings(restored.rounds, config).totals, standings(original.rounds, originalConfig).totals);
+  assert.doesNotThrow(() => recordRound(restored.rounds, special, 0, config));
+  assert.throws(() => recordRound(restored.rounds, special, 6, config), /الجياكر/);
+  const shortened = changeMatchRules(restored, { baseRounds: 5, jokers: 2, penaltyEnabled: false, noExtension: true });
+  saveMatch(storage, shortened);
+  const reopenedFromStorage = loadMatch(storage);
+  assert.equal(reopenedFromStorage.rounds.length, 6);
+  assert.equal(reopenedFromStorage.redo.length, 1);
+  const snapshot = decodeLiveSnapshot(JSON.stringify(liveSnapshot(reopenedFromStorage)));
+  assert.equal(snapshot.complete, true);
+  assert.equal(snapshot.limit, 5);
+  assert.equal(snapshot.scores.length, 6);
+  assert.deepEqual(snapshot.scores[0], scoreRound(special, originalConfig));
 });

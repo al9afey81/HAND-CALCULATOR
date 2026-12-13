@@ -89,7 +89,7 @@ export function roundLimit(rounds, { baseRounds, noExtension = false } = {}) {
 
 export function allowsKhalasa(rounds, index, config) {
   const limit = roundLimit(rounds.filter((_, position) => position !== index), config);
-  return index !== limit - 1;
+  return rounds[index]?.scoring?.khalasaAllowed ?? (index !== limit - 1);
 }
 
 export function allowsDown(index, limit) {
@@ -107,6 +107,10 @@ export function allowsPenalty({ mode = 'teams', count = 3, penaltyEnabled = true
 }
 
 export function scoreRound(round, config, downAllowed = true) {
+  if (round.scoring) {
+    config = { ...config, ...round.scoring };
+    downAllowed = round.scoring.downAllowed;
+  }
   const { winner, type, failed = [], overrides = [] } = round;
   const penalty = allowsPenalty(config) ? round.penalty ?? null : null;
   const positions = participants(config);
@@ -157,7 +161,7 @@ export function rankScores(totals, scores) {
 export function standings(rounds, config) {
   const positions = participants(config);
   const scoringLimit = roundLimit(rounds, config);
-  const zatIndex = rounds.findIndex(round => round.type === HIND_ZAT);
+  const zatIndex = rounds.slice(0, scoringLimit).findIndex(round => round.type === HIND_ZAT);
   const limit = zatIndex === -1 ? scoringLimit : zatIndex + 1;
   const active = rounds.slice(0, limit);
   const scores = active.map((round, index) => scoreRound(round, config, allowsDown(index, scoringLimit)));
@@ -181,14 +185,16 @@ export function recordRound(rounds, round, index = rounds.length, config) {
     if (index >= standings(rounds, config).limit) throw new Error('هند زات متاح للعبات النشطة.');
     round = { type: HIND_ZAT, winner: round.winner };
   }
-  const capacity = jokerCapacity(round, config);
+  const scoring = rounds[index]?.scoring;
+  if (scoring) round = { ...round, scoring };
+  const capacity = jokerCapacity(round, scoring ? { ...config, ...scoring } : config);
   if (hasLoserDeclaration(round)) {
     if (capacity === null || capacity === 0 || declaredJokers(round) > capacity) {
       throw new Error('الإعلان يتجاوز عدد الجياكر المتاحة.');
     }
   }
   updated[index] = round;
-  const downAllowed = allowsDown(index, roundLimit(updated, config));
+  const downAllowed = scoring?.downAllowed ?? allowsDown(index, roundLimit(updated, config));
   updated[index] = downAllowed ? round : { ...round, down: participants(config).map(() => []) };
   scoreRound(updated[index], config, downAllowed);
   if (standings(updated, config).totals.some(total => !Number.isFinite(total))) {
@@ -288,6 +294,32 @@ export function matchConfig(match) {
   };
 }
 
+export function changeMatchRules(match, rules) {
+  if (Object.keys(rules).every(key => match[key] === rules[key])) return match;
+
+  const config = matchConfig(match);
+  const redo = match.redo ?? [];
+  const all = [...match.rounds, ...redo];
+  const currentLimit = roundLimit(match.rounds, config);
+  const redoLimit = roundLimit(all, config);
+  const preserveRound = (round, index) => round.scoring ? round : {
+    ...round,
+    scoring: {
+      baseRounds: config.baseRounds ?? 5,
+      jokers: jokerLimit(config),
+      penaltyEnabled: allowsPenalty(config),
+      downAllowed: allowsDown(index, index < match.rounds.length ? currentLimit : redoLimit),
+      khalasaAllowed: round.type === 0 || allowsKhalasa(index < match.rounds.length ? match.rounds : all, index, config),
+    },
+  };
+
+  return {
+    ...match, ...rules,
+    rounds: match.rounds.map(preserveRound),
+    ...(redo.length ? { redo: redo.map((round, index) => preserveRound(round, match.rounds.length + index)) } : {}),
+  };
+}
+
 export function validMembers(members, count) {
   return Array.isArray(members) && members.length === count && members.every(team =>
     Array.isArray(team) && team.length === 2 && team.every(name =>
@@ -304,7 +336,7 @@ export function loadMatch(storage) {
     if (!Array.isArray(match?.names) || !match.names.every(name => typeof name === 'string' && name.trim())
         || !Array.isArray(match.rounds)) return null;
     const config = matchConfig(match);
-    const maxRounds = roundLimit([{ type: 2 }], config);
+    const maxRounds = 9;
     if (match.rounds.length > maxRounds) return null;
     for (const round of match.rounds) scoreRound(round, config);
     if (standings(match.rounds, config).totals.some(total => !Number.isFinite(total))) return null;
