@@ -1,8 +1,8 @@
 import { DEFAULT_SETTINGS, THEMES, loadSettings, matchRules, normalizeBrand, saveSettings } from './settings.mjs?v=2.10.7';
-import { configured, createLive, liveNow, liveSnapshot, publishLive, stopLive, validLiveId, watchLive } from './live.mjs?v=2.10.13';
-import { archiveMatch, moveRound, readArchive, writeArchive } from './archive.mjs?v=2.10.13';
+import { configured, createLive, liveNow, liveSnapshot, publishLive, stopLive, validLiveId, watchLive } from './live.mjs?v=2.10.14';
+import { archiveMatch, moveRound, readArchive, writeArchive } from './archive.mjs?v=2.10.14';
 import { openKabru, renderWatchedKabru } from './kabru.mjs?v=2.8.3';
-import { latinDigits, TYPES, HIND_ZAT, jokerLimit, FAILED_DECLARATIONS, failedDeclarationPenalty, jokerCapacity, declaredJokers, roundLimit, allowsKhalasa, allowsDown, allowsPenalty, matchConfig, STORAGE_KEY, loadMatch, saveMatch, recommendationText, scoreGaps, scoreRound, rankScores, standings, recordRound, removeRound } from './scoring.mjs?v=2.10.13';
+import { latinDigits, TYPES, HIND_ZAT, jokerLimit, FAILED_DECLARATIONS, failedDeclarationPenalty, jokerCapacity, declaredJokers, roundLimit, allowsKhalasa, allowsDown, allowsPenalty, matchConfig, changeMatchRules, STORAGE_KEY, loadMatch, saveMatch, recommendationText, scoreGaps, scoreRound, rankScores, standings, recordRound, removeRound } from './scoring.mjs?v=2.10.14';
 
 const app = document.querySelector('#app');
 const reset = document.querySelector('#reset');
@@ -232,7 +232,13 @@ function rememberDraft() {
   persist({ ...match, pending: { draft, editing, manualIndex } });
 }
 
+function draftConfig() {
+  return { ...matchConfig(match), ...match.rounds[editing]?.scoring };
+}
+
 function draftAllowsDown() {
+  const previous = match.rounds[editing]?.scoring;
+  if (previous) return previous.downAllowed;
   const index = editing ?? match.rounds.length;
   const rounds = match.rounds.slice();
   rounds[index] = draft;
@@ -322,7 +328,7 @@ function history(limit, totals) {
 
 function editor() {
   const showKhalasa = allowsKhalasa(match.rounds, editing ?? match.rounds.length, matchConfig(match));
-  const maxJokers = jokerLimit(matchConfig(match));
+  const maxJokers = jokerLimit(draftConfig());
   return `<section class="panel" aria-labelledby="round-title">
     <div class="panel-heading"><h2 id="round-title" tabindex="-1">${editing === null ? 'تسجيل اللعبة' : 'تعديل اللعبة'} ${number.format((editing ?? match.rounds.length) + 1)}</h2></div>
     <form id="round-form" novalidate>
@@ -357,8 +363,8 @@ function renderHands(team) {
   }).join('');
 }
 
-function fitDeclarations() {
-  const capacity = jokerCapacity(draft, matchConfig(match));
+function fitDeclarations(config = draftConfig()) {
+  const capacity = jokerCapacity(draft, config);
   if (capacity === null || !draft.failed) return;
   let remaining = capacity;
   draft.failed = draft.failed.map((value, index) => {
@@ -370,7 +376,7 @@ function fitDeclarations() {
 }
 
 function renderDeclarationOptions() {
-  const config = matchConfig(match);
+  const config = draftConfig();
   const capacity = jokerCapacity(draft, config) ?? 0;
   document.querySelectorAll('[data-failed]').forEach(select => {
     const team = Number(select.dataset.failed);
@@ -388,7 +394,7 @@ function renderDeclarationOptions() {
 
 function renderFields() {
   const downAllowed = draft.type !== HIND_ZAT && draftAllowsDown();
-  const showDeclarations = jokerCapacity(draft, matchConfig(match)) > 0;
+  const showDeclarations = jokerCapacity(draft, draftConfig()) > 0;
   positions().forEach(team => {
     document.querySelector(`#team-${team}`).classList.toggle('selected', draft.winner === team);
     const fields = document.querySelector(`#fields-${team}`);
@@ -411,7 +417,7 @@ function renderFields() {
   });
   renderDeclarationOptions();
   const penalty = document.querySelector('#penalty');
-  penalty.hidden = !draft.type || draft.type === HIND_ZAT || !allowsPenalty(matchConfig(match));
+  penalty.hidden = !draft.type || draft.type === HIND_ZAT || !allowsPenalty(draftConfig());
   penalty.innerHTML = penalty.hidden ? '' : `<label for="penalty-team">الشرهة</label>
     <select id="penalty-team"><option value="">بدون شرهة</option>
     ${positions().filter(team => team !== draft.winner).map(team =>
@@ -786,7 +792,7 @@ app.addEventListener('submit', async event => {
       invalid.reportValidity();
       return;
     }
-    const rules = matchRules(rematch && rulesLocked() ? matchConfig(match) : settings);
+    const rules = matchRules(rematch && matchInProgress() ? matchConfig(match) : settings);
     if (!rematch && rules.baseRounds !== 9 && mode === 'teams' && inputs.length === 2) {
       rules.jokers = Number(document.querySelector('#setup-jokers').value);
       if (rules.jokers !== 2 && rules.jokers !== 3) return;
@@ -834,7 +840,7 @@ app.addEventListener('click', ({ target }) => {
   const button = target.closest('button');
   if (!button) return;
   if (button.id === 'kabru-open') {
-    if (!draft.type || draft.kabruDrawn || !allowsPenalty(matchConfig(match))) return;
+    if (!draft.type || draft.kabruDrawn || !allowsPenalty(draftConfig())) return;
     const entries = positions().filter(index => index !== draft.winner)
       .map(index => ({ index, name: match.names[index] }));
     openKabru(entries, index => {
@@ -1207,12 +1213,8 @@ function applyBrand(brand) {
   if (!watching) fitDiwaniyaName();
 }
 
-function rulesLocked() {
+function matchInProgress() {
   return Boolean(match && !matchStandings().complete);
-}
-
-function defaultsChangeRules() {
-  return Object.keys(matchRules(DEFAULT_SETTINGS)).some(key => settings[key] !== DEFAULT_SETTINGS[key]);
 }
 
 const settingsMenu = document.querySelector('#settings-menu');
@@ -1240,13 +1242,6 @@ function renderRuleOptions() {
 
 settingsFields.baseRounds.addEventListener('change', renderRuleOptions);
 
-function refreshSettingsLock() {
-  const locked = rulesLocked();
-  document.querySelector('#settings-rules').disabled = locked;
-  document.querySelector('#settings-lock').hidden = !locked;
-  settingsDefaults.disabled = locked && defaultsChangeRules();
-}
-
 function updateSettings(next) {
   try {
     settings = saveSettings(storage, next);
@@ -1262,26 +1257,42 @@ function updateSettings(next) {
     setupJokers.value = String(settings.jokers);
   }
   settingsDialog.close();
-  if (match) syncSharing();
+  const updated = matchInProgress() ? changeMatchRules(match, matchRules(settings)) : match;
+  if (updated !== match) {
+    const config = matchConfig(updated);
+    if (editing === null) {
+      if (TYPES[draft.type]?.jokers > jokerLimit(config)
+          || (draft.type === 0 && !allowsKhalasa(updated.rounds, updated.rounds.length, config))) {
+        draft = blank();
+        manualIndex = null;
+      } else {
+        fitDeclarations(config);
+      }
+    }
+    persist({ ...updated, pending: { draft, editing, manualIndex } });
+    render();
+  } else if (match) {
+    syncSharing();
+  }
 }
 
 document.querySelector('#settings-open').addEventListener('click', () => {
   settingsMenu.open = false;
   settingsFields.name.value = settings.name;
   settingsFields.theme.value = settings.theme;
-  settingsFields.baseRounds.value = String(settings.baseRounds);
-  settingsFields.jokers.value = String(settings.jokers);
-  settingsFields.penaltyEnabled.checked = settings.penaltyEnabled;
-  settingsFields.noExtension.checked = settings.noExtension;
+  const rules = matchInProgress() ? { ...settings, ...matchRules(matchConfig(match)) } : settings;
+  settingsFields.baseRounds.value = String(rules.baseRounds ?? settings.baseRounds);
+  settingsFields.jokers.value = String(rules.jokers ?? settings.jokers);
+  settingsFields.penaltyEnabled.checked = rules.penaltyEnabled ?? settings.penaltyEnabled;
+  settingsFields.noExtension.checked = rules.noExtension;
   renderRuleOptions();
-  refreshSettingsLock();
   settingsDialog.showModal();
 });
 document.querySelector('#settings-close').addEventListener('click', () => settingsDialog.close());
 settingsDialog.addEventListener('close', () => settingsMenu.querySelector('summary').focus());
 settingsForm.addEventListener('submit', event => {
   event.preventDefault();
-  const rules = rulesLocked() ? matchRules(settings) : {
+  const rules = {
     baseRounds: Number(settingsFields.baseRounds.value),
     jokers: settingsFields.baseRounds.value === '9' ? settings.jokers : Number(settingsFields.jokers.value),
     penaltyEnabled: settingsFields.penaltyEnabled.checked,
@@ -1290,7 +1301,6 @@ settingsForm.addEventListener('submit', event => {
   updateSettings({ ...rules, name: settingsFields.name.value, theme: settingsFields.theme.value });
 });
 settingsDefaults.addEventListener('click', () => {
-  if (rulesLocked() && defaultsChangeRules()) return;
   updateSettings(DEFAULT_SETTINGS);
 });
 
