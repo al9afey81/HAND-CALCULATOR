@@ -174,7 +174,7 @@ liveLink.addEventListener('click', () => liveLink.select());
 liveRename.addEventListener('click', () => {
   if (watching || !match) return;
   const labels = (solo() ? players : teams).slice(0, match.names.length);
-  document.querySelector('#live-name-fields').innerHTML = nameFields(labels, match.names);
+  document.querySelector('#live-name-fields').innerHTML = nameFields(labels, match.names, solo() ? undefined : match.members ?? []);
   liveNamesDialog.showModal();
 });
 document.querySelector('#live-cancel-names').addEventListener('click', () => liveNamesDialog.close());
@@ -187,8 +187,10 @@ document.querySelector('#live-names-form').addEventListener('submit', event => {
     announce('أدخل اسماً لكل مشارك.');
     return;
   }
+  const members = solo() ? undefined : readMembers(event.currentTarget, names.length);
+  rememberMembers({ members });
   liveNamesDialog.close();
-  persist({ ...match, names });
+  persist({ ...match, names, members });
   render();
 });
 
@@ -273,12 +275,17 @@ function cards(totals, winners = [], ranks = []) {
     const rank = ranks[team];
     const label = ranked ? (rank === lastRank ? 'الخباص' : labels[rank]) : '';
     const leading = winners.includes(team) || label === 'المتصدر';
+    const name = `<h3>${escape(match.names[team])}</h3>`;
+    const members = match.members?.[team]?.filter(Boolean).map(escape).join('، ');
+    let heading = name;
+    if (members) {
+      heading = watching
+        ? `${name}<span class="score-member-names">${members}</span>`
+        : `<details class="score-members"><summary>${name}</summary><span>${members}</span></details>`;
+    }
     return `
     <div class="score-card ${leading ? 'leading' : label === 'الخباص' ? 'last-place' : ''}">
-      ${match.members?.[team]?.some(Boolean)
-        ? `<details class="score-members"><summary><h3>${escape(match.names[team])}</h3></summary>
-          <span>${match.members[team].filter(Boolean).map(escape).join('، ')}</span></details>`
-        : `<h3>${escape(match.names[team])}</h3>`}
+      ${heading}
       ${label ? `<span class="score-rank">${label}</span>` : ''}
       <b>${display(total)}</b>
     </div>`;
