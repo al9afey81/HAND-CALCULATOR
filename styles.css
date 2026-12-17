@@ -664,8 +664,10 @@ body:has(#kabru-dialog[open]) > :not(#kabru-dialog) { visibility: hidden; }
 .member-fields legend { font-weight: 700; }
 .score-members summary { cursor: pointer; }
 .score-members summary h3 { display: inline; }
+.live-viewer .score-members summary::marker { color: var(--gold); }
+.live-viewer .score-members summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
 .score-members span { display: block; font-size: .85em; }
-.score-member-names {
+.live-viewer .score-member-names {
   display: block;
   max-width: 100%;
   color: #f7ebd2;

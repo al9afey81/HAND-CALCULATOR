@@ -267,7 +267,7 @@ function recommendations(totals, gaps) {
   }).join('');
 }
 
-function cards(totals, winners = [], ranks = []) {
+function cards(totals, winners = [], ranks = [], openMembers) {
   const lastRank = Math.max(0, ...ranks);
   const ranked = lastRank > 0;
   const labels = ['المتصدر', 'الثاني', 'الثالث', 'الرابع'];
@@ -279,9 +279,9 @@ function cards(totals, winners = [], ranks = []) {
     const members = match.members?.[team]?.filter(Boolean).map(escape).join('، ');
     let heading = name;
     if (members) {
-      heading = watching
-        ? `${name}<span class="score-member-names">${members}</span>`
-        : `<details class="score-members"><summary>${name}</summary><span>${members}</span></details>`;
+      heading = `<details class="score-members" data-score-team="${team}" ${openMembers?.has(team) ? 'open' : ''}>
+        <summary>${name}</summary><span class="score-member-names">${members}</span>
+      </details>`;
     }
     return `
     <div class="score-card ${leading ? 'leading' : label === 'الخباص' ? 'last-place' : ''}">
@@ -1030,9 +1030,11 @@ function renderLiveMatch(snapshot) {
   const rows = Array.from({ length: snapshot.scheduledLimit ?? limit }, (_, index) =>
     `<tr><th scope="row">${number.format(index + 1)}${reason === 'hind-zat' && index === limit - 1 ? ' <small>هند زات</small>' : ''}${index >= limit && scores[index] ? ' <small class="subtle">معلّقة</small>' : ''}</th>
       ${names.map((_, position) => `<td>${scores[index] ? display(scores[index][position]) : '—'}</td>`).join('')}</tr>`).join('');
+  const openMembers = new Set(Array.from(app.querySelectorAll('.scoreboard .score-members[open]'),
+    details => Number(details.dataset.scoreTeam)));
   app.innerHTML = `<section class="scoreboard" aria-labelledby="score-title">
     ${scoreHeader(totals, scores.length, limit, snapshot.gaps)}
-    ${cards(totals, [], ranks)}
+    ${cards(totals, [], ranks, openMembers)}
   </section>
   ${complete ? `<section class="panel final" aria-labelledby="final-title" ${victory.open ? 'hidden' : ''}>
     <h2 id="final-title" tabindex="-1">النتيجة النهائية</h2>
