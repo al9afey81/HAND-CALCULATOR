@@ -665,6 +665,13 @@ body:has(#kabru-dialog[open]) > :not(#kabru-dialog) { visibility: hidden; }
 .score-members summary { cursor: pointer; }
 .score-members summary h3 { display: inline; }
 .score-members span { display: block; font-size: .85em; }
+.score-member-names {
+  display: block;
+  max-width: 100%;
+  color: #f7ebd2;
+  font-size: clamp(13px, 1.45vw, 21px);
+  line-height: 1.35;
+}
 .rematch-members { margin-block: 6px; }
 .rematch-members summary { cursor: pointer; font-weight: 700; }
 .rematch-members > label { display: flex; align-items: center; gap: 6px; }
