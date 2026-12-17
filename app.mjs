@@ -1,5 +1,5 @@
 import { DEFAULT_SETTINGS, THEMES, loadSettings, matchRules, normalizeBrand, saveSettings } from './settings.mjs?v=2.10.7';
-import { configured, createLive, liveNow, liveSnapshot, publishLive, stopLive, validLiveId, watchLive } from './live.mjs?v=2.10.14';
+import { configured, createLive, liveNow, liveSnapshot, publishLive, stopLive, validLiveId, watchLive } from './live.mjs?v=2.10.17';
 import { archiveMatch, moveRound, readArchive, writeArchive } from './archive.mjs?v=2.10.14';
 import { openKabru, renderWatchedKabru } from './kabru.mjs?v=2.8.3';
 import { latinDigits, TYPES, HIND_ZAT, jokerLimit, FAILED_DECLARATIONS, failedDeclarationPenalty, jokerCapacity, declaredJokers, roundLimit, allowsKhalasa, allowsDown, allowsPenalty, matchConfig, changeMatchRules, STORAGE_KEY, loadMatch, saveMatch, recommendationText, scoreGaps, scoreRound, rankScores, standings, recordRound, removeRound } from './scoring.mjs?v=2.10.14';
@@ -64,6 +64,7 @@ let sharingOpen = false;
 let liveMessage = '';
 let liveKabru;
 let publishVersion = 0;
+const hostOpenMembers = new Set();
 
 function restoreSharing() {
   try {
@@ -109,7 +110,7 @@ function syncSharing() {
   const id = sharedId;
   liveMessage = 'جارٍ مزامنة القيد…';
   renderSharing();
-  publishLive(id, JSON.stringify(liveSnapshot(match, liveKabru, settings))).then(() => {
+  publishLive(id, JSON.stringify(liveSnapshot(match, liveKabru, settings, [...hostOpenMembers]))).then(() => {
     if (version !== publishVersion || sharedId !== id || liveBusy) return;
     liveMessage = 'المشاركة المباشرة مفعّلة.';
     renderSharing();
@@ -136,7 +137,7 @@ liveStart.addEventListener('click', async () => {
   const id = crypto.randomUUID().replaceAll('-', '');
   try {
     storage.setItem(liveKey, id);
-    await createLive(id, JSON.stringify(liveSnapshot(match, undefined, settings)));
+    await createLive(id, JSON.stringify(liveSnapshot(match, undefined, settings, [...hostOpenMembers])));
     sharedId = id;
   } catch {
     try { storage.removeItem(liveKey); } catch {}
@@ -203,6 +204,7 @@ function announce(message) {
 
 function persist(next) {
   const previous = match;
+  if (next?.id !== previous?.id) hostOpenMembers.clear();
   match = next;
   let archivedSuccessfully = true;
   try {
@@ -267,7 +269,7 @@ function recommendations(totals, gaps) {
   }).join('');
 }
 
-function cards(totals, winners = [], ranks = [], openMembers) {
+function cards(totals, winners = [], ranks = [], openMembers = hostOpenMembers) {
   const lastRank = Math.max(0, ...ranks);
   const ranked = lastRank > 0;
   const labels = ['المتصدر', 'الثاني', 'الثالث', 'الرابع'];
@@ -842,6 +844,18 @@ app.addEventListener('submit', async event => {
   }
 });
 
+app.addEventListener('toggle', ({ target }) => {
+  if (watching || !target.matches('.score-members') || !app.contains(target)) return;
+  const team = Number(target.dataset.scoreTeam);
+  if (hostOpenMembers.has(team) === target.open) return;
+  if (target.open) hostOpenMembers.add(team);
+  else hostOpenMembers.delete(team);
+  for (const details of app.querySelectorAll(`.score-members[data-score-team="${team}"]`)) {
+    details.open = target.open;
+  }
+  syncSharing();
+}, true);
+
 app.addEventListener('click', ({ target }) => {
   if (watching) return;
   const button = target.closest('button');
@@ -1030,7 +1044,7 @@ function renderLiveMatch(snapshot) {
   const rows = Array.from({ length: snapshot.scheduledLimit ?? limit }, (_, index) =>
     `<tr><th scope="row">${number.format(index + 1)}${reason === 'hind-zat' && index === limit - 1 ? ' <small>هند زات</small>' : ''}${index >= limit && scores[index] ? ' <small class="subtle">معلّقة</small>' : ''}</th>
       ${names.map((_, position) => `<td>${scores[index] ? display(scores[index][position]) : '—'}</td>`).join('')}</tr>`).join('');
-  const openMembers = new Set(Array.from(app.querySelectorAll('.scoreboard .score-members[open]'),
+  const openMembers = new Set(snapshot.openMembers ?? Array.from(app.querySelectorAll('.scoreboard .score-members[open]'),
     details => Number(details.dataset.scoreTeam)));
   app.innerHTML = `<section class="scoreboard" aria-labelledby="score-title">
     ${scoreHeader(totals, scores.length, limit, snapshot.gaps)}
@@ -1040,7 +1054,7 @@ function renderLiveMatch(snapshot) {
     <h2 id="final-title" tabindex="-1">النتيجة النهائية</h2>
     <p>${winners.length === 1 ? 'الفائز' : 'تعادل في المركز الأول'} · ${winners.map(index => escape(names[index])).join('، ')}</p>
     ${reason === 'hind-zat' ? '<p class="subtle">سبب الفوز · هند زات</p>' : ''}
-    ${cards(totals, winners, reason === 'hind-zat' ? [] : ranks)}
+    ${cards(totals, winners, reason === 'hind-zat' ? [] : ranks, openMembers)}
   </section>` : ''}
   <section class="panel history-panel" aria-labelledby="live-history-title">
     <h2 id="live-history-title">سجل اللعبات</h2>

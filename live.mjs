@@ -44,7 +44,7 @@ async function ownerConnection() {
   return owner;
 }
 
-export function liveSnapshot(match, kabru, brand) {
+export function liveSnapshot(match, kabru, brand, openMembers) {
   const config = matchConfig(match);
   const current = standings(match.rounds, config);
   const { limit, totals, complete, winners, reason } = current;
@@ -52,6 +52,7 @@ export function liveSnapshot(match, kabru, brand) {
   const scheduledLimit = roundLimit(match.rounds, config);
   return {
     ...(config.mode === 'teams' && validMembers(match.members, config.count) ? { members: match.members } : {}),
+    ...(Array.isArray(openMembers) ? { openMembers: openMembers.filter(index => match.members?.[index]?.some(Boolean)) } : {}),
     ...(config.baseRounds === 9 ? { baseRounds: 9 } : {}),
     mode: config.mode, names: match.names, limit, totals, complete, winners, ...(reason ? { reason, scheduledLimit } : {}),
     ...(brand ? { brand: normalizeBrand(brand) } : {}),
@@ -61,7 +62,7 @@ export function liveSnapshot(match, kabru, brand) {
 }
 
 export function decodeLiveSnapshot(payload) {
-  const { mode, names, limit, scores, totals, complete, winners, reason, scheduledLimit, kabru, gaps, members, brand, baseRounds } = JSON.parse(payload);
+  const { mode, names, limit, scores, totals, complete, winners, reason, scheduledLimit, kabru, gaps, members, brand, baseRounds, openMembers } = JSON.parse(payload);
   const count = names?.length;
   const supportedLimits = [5, 7, 9];
   const validScores = values => Array.isArray(values) && values.length === count && values.every(Number.isFinite);
@@ -109,10 +110,15 @@ export function decodeLiveSnapshot(payload) {
       throw new Error('Invalid live Kabru draw');
     }
   }
+  const teamsWithMembers = mode === 'teams' && validMembers(members, count);
   return { mode, names, limit, scores, totals, complete, winners,
+    ...(Array.isArray(openMembers) && openMembers.length <= count ? {
+      openMembers: teamsWithMembers ? openMembers.filter(index =>
+        Number.isInteger(index) && index >= 0 && index < count && members[index].some(Boolean)) : [],
+    } : {}),
     ...(baseRounds === 9 ? { baseRounds } : {}),
     ...(brand ? { brand: normalizeBrand(brand) } : {}),
-    ...(mode === 'teams' && validMembers(members, count) ? { members } : {}),
+    ...(teamsWithMembers ? { members } : {}),
     ...(reason ? { reason, scheduledLimit: validSchedule ? scheduledLimit
       : supportedLimits.find(size => size >= scores.length) } : {}), ...(kabru ? { kabru } : {}), ...(validGaps ? { gaps } : {}) };
 
