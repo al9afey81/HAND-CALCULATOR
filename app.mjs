@@ -1146,12 +1146,13 @@ function scheduleViewerFit() {
     const lastRound = logo.classList.contains('last-round');
     const previousWidth = normalViewerLogo?.screenWidth === screenWidth && normalViewerLogo.height === height
       ? normalViewerLogo.width : 0;
-    // Keep the plaque readable when the final-round advice takes more space.
-    const lastRoundWidth = lastRound && screenWidth >= 720
-      ? Math.min(naturalWidth, previousWidth || Math.min(420, Math.floor(naturalWidth * .55))) : 0;
+    // Keep the plaque readable even when the scoreboard uses the tightest layout.
+    const minimumTvWidth = Math.max(360, Math.min(420, Math.floor(screenWidth * .44)));
+    const plaqueFloor = screenWidth >= 720
+      ? Math.min(naturalWidth, Math.max(minimumTvWidth, lastRound ? previousWidth : 0)) : 0;
     const logoRatio = 324 / 1672;
     const setLogoSize = width => {
-      width = Math.max(width, lastRoundWidth);
+      width = Math.max(width, plaqueFloor);
       logo.style.width = width + 'px';
       if (!lastRound && !match.complete) normalViewerLogo = { screenWidth, height, width };
       const capsuleHeight = Math.max(label.hidden ? 0 : 38, Math.floor(width * logoRatio));
